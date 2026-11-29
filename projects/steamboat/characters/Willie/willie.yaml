@@ -18,7 +18,7 @@ physical_description:
 costumes:
   default:
     description: "High-waist, button shorts, clogs, and a stovepipe captain's hat"
-  variants:
+  variants: []
 
 # identity is costume-agnostic — describes the person, not the outfit.
 # The Parser composes the full identity string at parse time by appending the costume description.
