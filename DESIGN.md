@@ -1378,6 +1378,16 @@ assets_root: "../GNP Reference"   # external reference library root (machine-loc
 
 `assets_root` mirrors `projects/`: each project has an identically-named subfolder (`<assets_root>/<project folder name>/characters/...`). `scripts/sync_assets.py` derives the source as `assets_root / <current project folder name>`, so `assets_source` no longer lives in `project.yaml` (a machine-local path never belongs in committed source). `--source` still overrides for one-off syncs.
 
+### Scaffolding
+
+`new-project <name>` creates `projects/<name>/` with the directory skeleton, a schema-valid
+`project.yaml` and `style.yaml` skeleton (art-direction fields are explicit `TODO`
+placeholders), and a copy of the template registry from an existing project (templates are
+per-project content, not shared). It validates the result through `load_config` before
+returning, mirrors `<assets_root>/<name>/` for reference images when `assets_root` is set,
+and switches the current project unless `--no-switch` is passed. This is the supported way to
+start a project; hand-copying a folder remains possible but skips the validation.
+
 ### Consequences
 
 - `output/` and provenance are isolated per project by construction — no cross-project contamination.

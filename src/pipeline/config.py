@@ -17,6 +17,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+import re
+import shutil
+
 import yaml
 from jsonschema import validate as validate_schema
 
@@ -391,3 +394,211 @@ def set_current_project(name: str, system: Path | None = None) -> str:
     )
     save_local_config(updated, system)
     return path.name
+
+
+# -- Project scaffolding (DESIGN.md §18) -------------------------------------
+
+_PROJECT_SUBDIRS = (
+    "characters", "environments", "layouts", "chapters",
+    "scenes", "scene_inputs", "templates", "output",
+)
+
+_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _-]*$")
+
+
+def _slugify(name: str) -> str:
+    """Lowercase identifier form used for style_id and similar fields."""
+    return re.sub(r"[^a-z0-9]+", "_", name.strip().lower()).strip("_")
+
+
+_PROJECT_YAML_TEMPLATE = '''# project.yaml — {title}
+# project_id is immutable once set. Do not change it after production has begun.
+
+project_id: {project_id}
+title: "{title}"
+version: "0.1.0"
+compiler_version: "1.0.0"
+
+style: style.yaml
+characters_dir: characters/
+environments_dir: environments/
+layouts_dir: layouts/
+chapters_dir: chapters/
+scenes_dir: scenes/
+scene_inputs_dir: scene_inputs/
+templates_dir: templates/
+output_dir: output/
+
+# "scene" = scene-plan path (active); "chapter" = legacy chapter-plan path.
+pipeline_mode: scene
+
+# Scene-mode geometry defaults (DESIGN.md §16.3). Templates carry no geometry —
+# the Scene Parser flows everything with these. A4 @ 300dpi, 30px bleed.
+scene:
+  page_width_px: 2480
+  page_height_px: 3508
+  bleed_px: 30
+  gutter_px: 20
+
+notes: ""
+
+image_generation:
+  backend: "openai"
+  model: "gpt-image-2"
+  quality: "high"
+  reference_budget: 8
+  thinking: "medium"
+  seed: null
+
+scene_prompt:
+  model: "gpt-4o-mini"
+  context_profile: "default_v1"
+
+validation:
+  threshold: 0.80
+  weights:
+    character_consistency: 0.6
+    style_adherence: 0.4
+  max_regeneration_attempts: 3
+'''
+
+_STYLE_YAML_TEMPLATE = '''# style.yaml — {title}
+# Global visual style. The compiler injects these tokens into EVERY generation,
+# so this file is the project's art DNA. Edit freely; it is not derived state.
+
+style_id: {style_id}
+version: "0.1.0"
+
+visual_style:
+  # TODO: replace every placeholder below with this project's actual art direction.
+  label: "graphic novel"
+  description: >
+    TODO: describe the visual identity in one or two sentences — the influences,
+    the mood, what makes this book look like itself.
+  prompt_tokens: >
+    TODO: comma-separated style tokens injected verbatim into every prompt
+    (medium, line quality, rendering approach, palette behavior).
+  color_palette: >
+    TODO: how color works in this book — restrained vs. vivid, warm vs. cool,
+    what color is allowed to do.
+  line_weight: "TODO: line quality and weight"
+  shading_approach: "TODO: shading approach"
+
+forbidden_elements:
+  - "no photorealistic rendering"
+  - "no text, letters, numbers, or symbols of any kind"
+  - "no speech bubbles"
+  - "no captions"
+  - "no watermarks"
+
+lighting_defaults: "TODO: default lighting strategy for scenes"
+'''
+
+_REQUIRED_TEMPLATES = ("panels.yaml", "strips.yaml", "layouts.yaml")
+
+
+def create_project(
+    name: str,
+    system: Path | None = None,
+    title: str | None = None,
+    templates_from: str | None = None,
+    make_reference_dir: bool = True,
+    switch: bool = True,
+) -> dict[str, Any]:
+    """Scaffold a new independent project under projects/<name>/.
+
+    Creates the directory skeleton, a schema-valid project.yaml and style.yaml
+    skeleton, copies the template registry from an existing project, mirrors
+    the external reference folder (when assets_root is configured), and
+    optionally switches the current project to the new one.
+
+    Raises ValueError for an invalid name or an existing project, and
+    FileNotFoundError when no template source project is available.
+    """
+    name = name.strip()
+    if not _NAME_RE.match(name):
+        raise ValueError(
+            f"Invalid project name '{name}': use letters, digits, spaces, "
+            "dashes or underscores, starting with a letter or digit."
+        )
+
+    system_root = system or _SYSTEM_ROOT
+    existing = {p.lower() for p in list_projects(system_root)}
+    if name.lower() in existing:
+        raise ValueError(f"A project named '{name}' already exists.")
+
+    # -- Resolve the template source (templates are per-project content) ----
+    if templates_from:
+        source = resolve_project(templates_from, system_root)
+    else:
+        local = load_local_config(system_root)
+        if local.current_project:
+            source = resolve_project(local.current_project, system_root)
+        else:
+            available = list_projects(system_root)
+            if not available:
+                raise FileNotFoundError(
+                    "No existing project to copy templates from. "
+                    "Pass --templates-from <project> or copy templates/ manually."
+                )
+            source = resolve_project(available[0], system_root)
+
+    source_templates = source / "templates"
+    missing = [t for t in _REQUIRED_TEMPLATES if not (source_templates / t).exists()]
+    if missing:
+        raise FileNotFoundError(
+            f"Template source '{source.name}' is missing {', '.join(missing)} "
+            f"in {source_templates}."
+        )
+
+    # -- Scaffold ------------------------------------------------------------
+    project_root = projects_dir(system_root) / name
+    project_root.mkdir(parents=True)
+    for sub in _PROJECT_SUBDIRS:
+        (project_root / sub).mkdir()
+
+    display_title = (title or name).strip()
+    (project_root / "project.yaml").write_text(
+        _PROJECT_YAML_TEMPLATE.format(project_id=name, title=display_title),
+        encoding="utf-8",
+    )
+    (project_root / "style.yaml").write_text(
+        _STYLE_YAML_TEMPLATE.format(title=display_title, style_id=_slugify(name)),
+        encoding="utf-8",
+    )
+
+    copied = []
+    for template in _REQUIRED_TEMPLATES:
+        src = source_templates / template
+        dst = project_root / "templates" / template
+        shutil.copyfile(src, dst)
+        copied.append(template)
+
+    # -- External reference mirror: <assets_root>/<name>/ --------------------
+    reference_dir = None
+    if make_reference_dir:
+        local = load_local_config(system_root)
+        if local.assets_root:
+            root = Path(local.assets_root)
+            if not root.is_absolute():
+                root = (system_root / root)
+            reference_dir = (root / name).resolve()
+            (reference_dir / "characters").mkdir(parents=True, exist_ok=True)
+            (reference_dir / "environments").mkdir(parents=True, exist_ok=True)
+
+    # -- Validate what we just wrote (fail fast, not at first parse) ---------
+    load_config(project_root)
+
+    canonical = name
+    if switch:
+        canonical = set_current_project(name, system_root)
+
+    return {
+        "project_id": name,
+        "project_root": project_root,
+        "title": display_title,
+        "templates_from": source.name,
+        "templates_copied": copied,
+        "reference_dir": reference_dir,
+        "current": canonical if switch else None,
+    }

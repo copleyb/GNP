@@ -33,6 +33,7 @@ from typing import Any
 
 from pipeline.config import (
     ProjectConfig,
+    create_project,
     list_projects,
     load_config,
     load_local_config,
@@ -122,6 +123,43 @@ def cmd_set_current_project(args: argparse.Namespace) -> int:
     print(f"Available: {', '.join(available) if available else '(none)'}")
     if local.assets_root:
         print(f"Assets root: {local.assets_root}")
+    return 0
+
+
+# -- Command: new-project ----------------------------------------------------
+
+def cmd_new_project(args: argparse.Namespace) -> int:
+    """Scaffold a new independent project under projects/<name>/."""
+    try:
+        info = create_project(
+            args.name,
+            title=args.title,
+            templates_from=args.templates_from,
+            make_reference_dir=not args.no_reference_dir,
+            switch=not args.no_switch,
+        )
+    except (ValueError, FileNotFoundError) as e:
+        print(f"\033[31mError: {e}\033[0m")
+        return 1
+
+    print(f"\033[32mCreated project '{info['project_id']}'\033[0m")
+    print(f"  Root:      {info['project_root']}")
+    print(f"  Title:     {info['title']}")
+    print(f"  Templates: {', '.join(info['templates_copied'])} (from '{info['templates_from']}')")
+    if info["reference_dir"]:
+        print(f"  Refs:      {info['reference_dir']} (characters/, environments/)")
+    elif args.no_reference_dir:
+        print("  Refs:      (skipped — --no-reference-dir)")
+    else:
+        print("  Refs:      (skipped — no assets_root set in local_config.yaml)")
+    if info["current"]:
+        print(f"\nCurrent project is now '{info['current']}'.")
+    print()
+    print("Next steps:")
+    print("  1. Write the art direction in style.yaml (placeholders are marked TODO).")
+    print("  2. Add characters/ and environments/ YAMLs plus reference PNGs.")
+    print("  3. python scripts/sync_assets.py generate && check")
+    print("  4. python -m pipeline.cli produce <scene_input>")
     return 0
 
 
@@ -1213,6 +1251,33 @@ examples (scene path is the default; --chapter selects the legacy path):
         help="Project folder name under projects/ (e.g. iron-city)",
     )
     p_setproj.set_defaults(func=cmd_set_current_project)
+
+    # -- new-project --
+    p_newproj = subparsers.add_parser(
+        "new-project",
+        help="Scaffold a new independent project under projects/",
+        description=(
+            "Creates projects/<name>/ with the directory skeleton, a schema-valid "
+            "project.yaml and style.yaml skeleton (placeholders marked TODO), and a "
+            "copy of the template registry. Mirrors the external reference folder "
+            "when assets_root is configured, and switches the current project."
+        ),
+    )
+    p_newproj.add_argument("name", help="Project folder name (e.g. second-book)")
+    p_newproj.add_argument("--title", help="Human title (default: the folder name)")
+    p_newproj.add_argument(
+        "--templates-from",
+        help="Project to copy templates/ from (default: the current project)",
+    )
+    p_newproj.add_argument(
+        "--no-reference-dir", action="store_true",
+        help="Do not create the mirrored folder under assets_root",
+    )
+    p_newproj.add_argument(
+        "--no-switch", action="store_true",
+        help="Do not make the new project current",
+    )
+    p_newproj.set_defaults(func=cmd_new_project)
 
     # -- produce --
     p_produce = subparsers.add_parser(
