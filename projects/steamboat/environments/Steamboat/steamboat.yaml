@@ -15,7 +15,7 @@ prompt_tokens:
 
 references:
   - ref_id: steamboat_environment
-    file: city_exterior/steamboat_environment.png
+    file: steamboat/steamboat_environment.png
     purpose: establishing_shot
     priority: 1
     notes: "Basic side-view shot of the steamboat on the river."
