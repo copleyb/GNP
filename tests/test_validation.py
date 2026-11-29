@@ -40,7 +40,7 @@ from pipeline.validation import (
     PIPELINE_SCALE_FACTOR,
 )
 
-PROJECT_ROOT = Path(__file__).parent.parent
+PROJECT_ROOT = Path(__file__).parent.parent / "projects" / "iron-city"
 
 
 # -- Helpers ----------------------------------------------------------------

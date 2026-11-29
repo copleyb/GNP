@@ -20,7 +20,8 @@ from pipeline.config import load_config
 from pipeline.backend import ImageGenerationBackend, GenerationResult
 from pipeline.compiler import PromptCompiler, GenerationRequest
 
-PROJECT_ROOT = Path(__file__).parent.parent
+SYSTEM_ROOT = Path(__file__).parent.parent
+PROJECT_ROOT = Path(__file__).parent.parent / "projects" / "iron-city"
 
 
 @pytest.fixture
@@ -119,7 +120,7 @@ class TestBackendIntegration:
         import json
 
         spec_path = (
-            PROJECT_ROOT / "tests" / "fixtures" / "fixture_single_char.panelspec.json"
+            SYSTEM_ROOT / "tests" / "fixtures" / "fixture_single_char.panelspec.json"
         )
 
         with spec_path.open() as f:

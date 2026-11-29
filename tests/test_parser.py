@@ -33,7 +33,7 @@ from pipeline.parser import (
 
 # -- Fixtures ----------------------------------------------------------------
 
-PROJECT_ROOT = Path(__file__).parent.parent
+PROJECT_ROOT = Path(__file__).parent.parent / "projects" / "iron-city"
 
 # A minimal valid chapter plan for testing
 VALID_CHAPTER = {

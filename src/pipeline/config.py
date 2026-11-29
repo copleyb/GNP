@@ -21,6 +21,17 @@ import yaml
 from jsonschema import validate as validate_schema
 
 
+# -- System / project roots -------------------------------------------------
+#
+# Multi-project architecture (DESIGN.md §18): the repository is the SYSTEM
+# root — source, tests, schemas, docs. Each independent project lives in its
+# own folder under projects/. A gitignored local_config.yaml at the system
+# root records machine-local state (current_project, assets_root).
+
+_SYSTEM_ROOT = Path(__file__).resolve().parents[2]
+_PROJECTS_DIRNAME = "projects"
+_LOCAL_CONFIG_FILENAME = "local_config.yaml"
+
 # -- Schema paths -----------------------------------------------------------
 
 _SCHEMAS_DIR = "schemas"
@@ -158,8 +169,9 @@ def load_config(project_root: str | Path) -> ProjectConfig:
     """
     root = Path(project_root).resolve()
 
-    # Locate schemas directory
-    schemas_dir = root / _SCHEMAS_DIR
+    # Locate schemas directory — SYSTEM-level, not project-level: the schemas
+    # define the format contract and are shared by every project.
+    schemas_dir = _SYSTEM_ROOT / _SCHEMAS_DIR
     if not schemas_dir.is_dir():
         raise FileNotFoundError(
             f"Schemas directory not found at {schemas_dir}"
@@ -260,3 +272,122 @@ def load_config(project_root: str | Path) -> ProjectConfig:
         pipeline_mode=project_data.get("pipeline_mode", "scene"),
         notes=project_data.get("notes"),
     )
+
+
+# -- Multi-project resolution (DESIGN.md §18) --------------------------------
+#
+# The current project is machine-local state, recorded in a gitignored
+# local_config.yaml at the SYSTEM root (never committed). Project folders
+# live under <system_root>/projects/<project_id>/ and are matched
+# case-insensitively by name, storing canonical folder casing.
+
+@dataclass(frozen=True)
+class LocalConfig:
+    """Machine-local settings from local_config.yaml (gitignored)."""
+    current_project: str | None = None
+    assets_root: str | None = None      # external reference library root
+    raw: dict[str, Any] = field(default_factory=dict)
+
+
+def system_root() -> Path:
+    """The repository root (source, tests, schemas, projects/)."""
+    return _SYSTEM_ROOT
+
+
+def projects_dir(system: Path | None = None) -> Path:
+    """The projects/ directory at the system root."""
+    return (system or _SYSTEM_ROOT) / _PROJECTS_DIRNAME
+
+
+def local_config_path(system: Path | None = None) -> Path:
+    """Path to the gitignored local_config.yaml."""
+    return (system or _SYSTEM_ROOT) / _LOCAL_CONFIG_FILENAME
+
+
+def load_local_config(system: Path | None = None) -> LocalConfig:
+    """Load machine-local config. Missing file is not an error (fresh clone)."""
+    path = local_config_path(system)
+    data: dict[str, Any] = {}
+    if path.exists():
+        with path.open("r", encoding="utf-8") as f:
+            data = yaml.safe_load(f) or {}
+    current = data.get("current_project")
+    assets = data.get("assets_root")
+    return LocalConfig(
+        current_project=str(current) if current else None,
+        assets_root=str(assets) if assets else None,
+        raw=data,
+    )
+
+
+def save_local_config(local: LocalConfig, system: Path | None = None) -> Path:
+    """Write local_config.yaml (preserving unrelated keys in `raw`)."""
+    path = local_config_path(system)
+    data = dict(local.raw)
+    if local.current_project is not None:
+        data["current_project"] = local.current_project
+    if local.assets_root is not None:
+        data["assets_root"] = local.assets_root
+    with path.open("w", encoding="utf-8") as f:
+        yaml.safe_dump(data, f, sort_keys=False)
+    return path
+
+
+def list_projects(system: Path | None = None) -> list[str]:
+    """Canonical names of all project folders (folders containing project.yaml)."""
+    root = projects_dir(system)
+    if not root.is_dir():
+        return []
+    return sorted(
+        p.name for p in root.iterdir()
+        if p.is_dir() and (p / "project.yaml").exists()
+    )
+
+
+def resolve_project(name: str, system: Path | None = None) -> Path:
+    """Resolve a project name to its folder path, case-insensitively.
+
+    Raises FileNotFoundError with the available projects listed when the
+    name does not match (or when no projects exist at all).
+    """
+    available = list_projects(system)
+    wanted = name.strip().lower()
+    for canonical in available:
+        if canonical.lower() == wanted:
+            return projects_dir(system) / canonical
+    raise FileNotFoundError(
+        f"No project named '{name}' under {projects_dir(system)}. "
+        f"Available: {', '.join(available) if available else '(none)'}"
+    )
+
+
+def resolve_current_project(system: Path | None = None) -> Path:
+    """Resolve the current project from local_config.yaml.
+
+    Raises FileNotFoundError with actionable guidance when no project is set
+    or the recorded project folder no longer exists.
+    """
+    local = load_local_config(system)
+    if not local.current_project:
+        raise FileNotFoundError(
+            "No current project set. Run: python -m pipeline.cli "
+            "set-current-project <name>"
+        )
+    return resolve_project(local.current_project, system)
+
+
+def set_current_project(name: str, system: Path | None = None) -> str:
+    """Set the current project (case-insensitive) and persist canonical casing.
+
+    Returns the canonical project folder name. Raises FileNotFoundError if
+    the project does not exist.
+    """
+    path = resolve_project(name, system)
+    local = load_local_config(system)
+    updated = LocalConfig(
+        current_project=path.name,
+        assets_root=local.assets_root,
+        raw=local.raw,
+    )
+    save_local_config(updated, system)
+    return path.name

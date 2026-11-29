@@ -1,17 +1,22 @@
 # =============================================================================
 # .gitignore — Graphic Novel Pipeline
 # =============================================================================
-# Reference images (PNGs) are synced from external storage, NOT tracked in git.
-# The assets_manifest.yaml file IS tracked and serves as the source of truth
+# Multi-project layout (DESIGN.md §18): projects/<name>/ holds all project
+# content; the repo root holds the system (src/, tests/, schemas/, docs).
+# Reference images (PNGs) are synced from external storage, NOT tracked.
+# The per-project assets_manifest.yaml IS tracked and is the source of truth
 # for which images should exist. See scripts/sync_assets.py.
 # =============================================================================
 
 # -- Reference images (gitignored, synced from external storage) --
-characters/**/*.png
-environments/**/*.png
+projects/*/characters/**/*.png
+projects/*/environments/**/*.png
 
 # -- Generated output (panel images, PanelSpecs, provenance) --
-output/
+projects/*/output/
+
+# -- Machine-local state (current project, assets_root) --
+local_config.yaml
 
 # -- Environment variables --
 .env

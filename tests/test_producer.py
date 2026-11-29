@@ -16,11 +16,14 @@ Tests cover:
 
 import sys
 import os
+from pathlib import Path
 import json
 import tempfile
 import shutil
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+
+PROJECT_ROOT = Path(__file__).parent.parent / "projects" / "iron-city"
 
 from pipeline.config import load_config
 from producer import ChapterPlanProducer
@@ -194,7 +197,7 @@ def run_tests():
 
 def _get_producer():
     """Create a MockProducer for testing."""
-    config = load_config(".")
+    config = load_config(str(PROJECT_ROOT))
     return MockProducer(config)
 
 
@@ -448,7 +451,7 @@ def test_produce_validates_schema():
     """Test that produce() validates the LLM output against the full schema."""
     # Create a mock with an invalid plan (missing required field)
     bad_plan = {"chapter_id": 1, "title": "Bad Plan"}  # missing "pages"
-    producer = MockProducer(load_config("."), mock_response=bad_plan)
+    producer = MockProducer(load_config(str(PROJECT_ROOT)), mock_response=bad_plan)
     try:
         producer.produce(SAMPLE_SYNOPSIS, 1)
         raise AssertionError("Should have raised schema validation error")
@@ -461,7 +464,7 @@ def test_invalid_shot_type():
     """Test that an invalid shot_type is caught by schema validation."""
     plan = json.loads(json.dumps(VALID_CHAPTER_PLAN))
     plan["pages"][0]["panels"][0]["shot_type"] = "invalid_angle"
-    producer = MockProducer(load_config("."), mock_response=plan)
+    producer = MockProducer(load_config(str(PROJECT_ROOT)), mock_response=plan)
     try:
         producer.produce(SAMPLE_SYNOPSIS, 1)
         raise AssertionError("Should have caught invalid shot_type")

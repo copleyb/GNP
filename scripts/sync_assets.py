@@ -18,10 +18,10 @@ Three modes:
              mismatched, and unexpected files. Exits non-zero if anything
              is wrong — use as a pre-flight check before generation runs.
 
-Usage:
+Usage (operates on the CURRENT project from local_config.yaml):
   python scripts/sync_assets.py generate
-  python scripts/sync_assets.py sync --source ../graphic-novel-assets
-  python scripts/sync_assets.py sync          # uses assets_source from project.yaml
+  python scripts/sync_assets.py sync          # uses assets_root/<project> from local_config.yaml
+  python scripts/sync_assets.py sync --source ../GNP Reference/iron-city
   python scripts/sync_assets.py check
 
 The script is standalone — it only needs PyYAML and the standard library.
@@ -64,6 +64,55 @@ def sha256_file(path: Path) -> str:
                 break
             h.update(chunk)
     return h.hexdigest()
+
+
+# -- Multi-project resolution (DESIGN.md §18) --------------------------------
+#
+# The script stays standalone (no pipeline imports). It derives the SYSTEM
+# root from its own location and reads the gitignored local_config.yaml for
+# current_project and assets_root. The external reference library mirrors
+# projects/ — one identically-named subfolder per project.
+
+_SYSTEM_ROOT = Path(__file__).resolve().parent.parent
+_LOCAL_CONFIG_FILENAME = "local_config.yaml"
+
+
+def load_local_config() -> dict:
+    """Load local_config.yaml from the system root (empty dict if absent)."""
+    path = _SYSTEM_ROOT / _LOCAL_CONFIG_FILENAME
+    if not path.exists():
+        return {}
+    with open(path, "r", encoding="utf-8") as f:
+        return yaml.safe_load(f) or {}
+
+
+def resolve_project_root() -> Path:
+    """Resolve the current project's folder from local_config.yaml."""
+    local = load_local_config()
+    name = local.get("current_project")
+    if not name:
+        print("Error: No current project set.")
+        print("  Run: python -m pipeline.cli set-current-project <name>")
+        sys.exit(1)
+    projects_dir = _SYSTEM_ROOT / "projects"
+    if projects_dir.is_dir():
+        for folder in projects_dir.iterdir():
+            if folder.is_dir() and folder.name.lower() == str(name).lower():
+                return folder.resolve()
+    print(f"Error: Project folder not found for '{name}' under {projects_dir}")
+    sys.exit(1)
+
+
+def default_source_dir(project_root: Path) -> Path | None:
+    """External source = <assets_root>/<project folder name> (mirrors projects/)."""
+    local = load_local_config()
+    assets_root = local.get("assets_root")
+    if not assets_root:
+        return None
+    root = Path(assets_root)
+    if not root.is_absolute():
+        root = (_SYSTEM_ROOT / root)
+    return (root / project_root.name).resolve()
 
 
 def load_project_config(project_root: Path) -> dict:
@@ -215,16 +264,13 @@ def cmd_sync(project_root: Path, source_dir: Path | None) -> int:
     """Sync images from external source to the project directory."""
     config = load_project_config(project_root)
 
-    # Determine source directory
+    # Determine source directory: --source > local_config assets_root/<project>
     if source_dir is None:
-        source_path = config.get("assets_source", "")
-        if not source_path:
+        source_dir = default_source_dir(project_root)
+        if source_dir is None:
             print("Error: No source directory specified.")
-            print("  Either set 'assets_source' in project.yaml or use --source.")
+            print("  Set 'assets_root' in local_config.yaml or use --source.")
             return 1
-        source_dir = (project_root / source_path).resolve()
-        if not source_dir.exists():
-            source_dir = Path(source_path).resolve()
     else:
         source_dir = source_dir.resolve()
 
@@ -408,24 +454,18 @@ examples:
         """,
     )
 
-    parser.add_argument(
-        "--project",
-        default=".",
-        help="Path to project root (default: current directory)",
-    )
-
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     p_gen = subparsers.add_parser("generate", help="Scan local files and write assets_manifest.yaml")
-    p_gen.set_defaults(func=lambda a: cmd_generate(Path(a.project).resolve()))
+    p_gen.set_defaults(func=lambda a: cmd_generate(resolve_project_root()))
 
     p_sync = subparsers.add_parser("sync", help="Copy images from external source to project")
     p_sync.add_argument("--source", help="Source directory (overrides assets_source in project.yaml)")
-    p_sync.set_defaults(func=lambda a: cmd_sync(Path(a.project).resolve(),
+    p_sync.set_defaults(func=lambda a: cmd_sync(resolve_project_root(),
                                                 Path(a.source).resolve() if a.source else None))
 
     p_check = subparsers.add_parser("check", help="Verify local files against manifest")
-    p_check.set_defaults(func=lambda a: cmd_check(Path(a.project).resolve()))
+    p_check.set_defaults(func=lambda a: cmd_check(resolve_project_root()))
 
     args = parser.parse_args()
     return args.func(args)

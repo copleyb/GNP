@@ -38,7 +38,7 @@ from pipeline.templates import (
 from pipeline.compiler import select_aspect_ratio
 
 
-PROJECT_ROOT = Path(__file__).parent.parent
+PROJECT_ROOT = Path(__file__).parent.parent / "projects" / "iron-city"
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 TEST_TEMPLATES = FIXTURES_DIR / "test_templates"
 
