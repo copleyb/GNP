@@ -28,7 +28,8 @@ from pipeline.compiler import (
     allocate_reference_budget,
 )
 
-PROJECT_ROOT = Path(__file__).parent.parent
+SYSTEM_ROOT = Path(__file__).parent.parent
+PROJECT_ROOT = Path(__file__).parent.parent / "projects" / "iron-city"
 
 
 # -- Fixtures ----------------------------------------------------------------
@@ -43,7 +44,7 @@ def compiler(config):
     return PromptCompiler(config)
 
 
-FIXTURES_DIR = PROJECT_ROOT / "tests" / "fixtures"
+FIXTURES_DIR = SYSTEM_ROOT / "tests" / "fixtures"
 
 
 def _load_fixture(name):

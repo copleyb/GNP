@@ -37,12 +37,33 @@ cp .env.example .env
 # Edit .env with your key
 ```
 
+### Projects and the current project
+
+The repository holds the application (`src/`, `tests/`, `schemas/`); each work of
+fiction is an independent project under `projects/` (see DESIGN.md §18). Machine-local
+state — which project you're working on, and where your reference-image library lives —
+is stored in `local_config.yaml` at the repo root (gitignored).
+
+```bash
+# Set the current project (case-insensitive, e.g. projects/iron-city)
+PYTHONPATH=src python -m pipeline.cli set-current-project iron-city
+
+# Show the current project and what's available
+PYTHONPATH=src python -m pipeline.cli set-current-project
+```
+
+`local_config.yaml`:
+
+```yaml
+current_project: iron-city
+assets_root: "../GNP Reference"   # mirrors projects/ — one subfolder per project
+```
+
 ### Usage
 
-All commands run via `PYTHONPATH=src python -m pipeline.cli` from the project root.
-
-The scene path is the default (Phase 3 cutover, DESIGN.md §16.9). The legacy
-chapter-plan path is frozen and available via explicit `--chapter` flags.
+All commands run via `PYTHONPATH=src python -m pipeline.cli` from the repo root and
+operate on the CURRENT project. The scene path is the default (Phase 3 cutover,
+DESIGN.md §16.9); the legacy chapter-plan path is available via explicit `--chapter` flags.
 
 ```bash
 # 1. Produce a scene from an input file (two-stage producer)
@@ -86,6 +107,19 @@ PYTHONPATH=src python -m pipeline.cli generate --chapter 1
 PYTHONPATH=src python -m pipeline.cli status --chapter 1
 ```
 
+### Asset sync
+
+```bash
+# Verify the current project's images against its manifest (pre-flight check)
+python scripts/sync_assets.py check
+
+# Fetch missing images from <assets_root>/<project>/
+python scripts/sync_assets.py sync
+
+# Rebuild the manifest after adding/removing reference images
+python scripts/sync_assets.py generate
+```
+
 ### Verbose mode
 
 Add `--verbose` to any command for debug-level logging:
@@ -97,58 +131,38 @@ PYTHONPATH=src python -m pipeline.cli generate --chapter 1 --page 1 --verbose
 ## Project Structure
 
 ```
-iron-city/
-├── project.yaml              # Root config (model, quality, seed, etc.)
-├── style.yaml                # Visual style guide
-├── requirements.txt          # Python dependencies
-├── .env.example               # API key template
-│
-├── characters/                # Character YAML + reference images
-│   ├── alyssa/
-│   │   ├── alyssa.yaml
-│   │   ├── ref_front.png
-│   │   └── ref_three_quarter.png
-│   └── hood/
-│       └── hood.yaml
-│
-├── environments/             # Environment YAML + reference images
-│   ├── city_exterior/
-│   │   ├── city_exterior.yaml
-│   │   └── ref_establishing.png
-│   ├── city_bar_interior/
-│   └── alyssa_apartment/
-│
-├── layouts/                  # Layout templates
-│   ├── layout_01.yaml         # 2-panel
-│   ├── layout_02.yaml         # 3-panel
-│   └── layout_03.yaml         # 7-panel (2-3-2 grid)
-│
-├── chapters/                 # Generated Chapter Plans (YAML)
-│   └── chapter_1.yaml
-│
-├── schemas/                  # JSON Schema (Draft-07) validators
-│   ├── project.schema.json
-│   ├── chapter_plan.schema.json
-│   ├── character.schema.json
-│   └── ...
-│
-├── output/                   # Generated output (gitignored)
-│   ├── *.panelspec.json       # PanelSpec files
-│   ├── *_attempt_*.png       # Generated panel images
-│   ├── *.provenance.jsonl    # Provenance records
-│   └── archive/               # Archived previous attempts
-│
-└── src/
-    ├── producer.py            # Chapter Plan Producer
-    └── pipeline/
-        ├── cli.py             # Command-line interface
-        ├── config.py          # Config loader
-        ├── parser.py          # Chapter Plan Parser
-        ├── compiler.py        # Prompt Compiler
-        ├── backend.py         # Image Generation Backend
-        ├── orchestrator.py    # Generation Orchestrator
-        └── provenance.py      # Provenance Store
+<repo root>/                    # The application (system root, DESIGN.md §18)
+├── src/                        # Pipeline modules
+│   ├── pipeline/               # config, parser, compiler, backend, orchestrator, provenance, validation, cli
+│   ├── producer.py             # Chapter Plan Producer (legacy path, frozen)
+│   ├── scene_producer.py       # Scene Producer (two-stage)
+│   └── roster_context.py       # Shared roster/identity-rule prompt builder
+├── tests/                      # Test suite + fixtures
+├── scripts/                    # sync_assets.py and maintenance scripts
+├── schemas/                    # JSON Schema (Draft-07) — format contract, shared
+├── DESIGN.md                   # Canonical design record
+├── README.md
+├── requirements.txt
+├── .env.example
+├── local_config.yaml           # Machine-local state (gitignored): current_project, assets_root
+└── projects/
+    └── iron-city/              # One independent project (see DESIGN.md §18)
+        ├── project.yaml        # Project config (model, quality, seed, geometry)
+        ├── style.yaml          # Visual style guide
+        ├── characters/         # Character YAML + reference images (PNGs gitignored)
+        ├── environments/       # Environment YAML + reference images (PNGs gitignored)
+        ├── layouts/            # Layout templates
+        ├── templates/          # Scene-mode template registry (panels/strips/layouts)
+        ├── chapters/           # Chapter Plans (legacy path)
+        ├── scenes/             # Scene Plan files
+        ├── scene_inputs/       # Scene input files (producer input)
+        ├── assets_manifest.yaml
+        └── output/             # Generated output (gitignored)
+            ├── *.panelspec.json
+            ├── *_attempt_*.png
+            └── *.provenance.jsonl
 ```
+
 
 ## Running Tests
 

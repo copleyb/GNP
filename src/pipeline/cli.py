@@ -31,7 +31,14 @@ from typing import Any
 
 # -- Pipeline imports (lazy where they trigger API calls) -------------------
 
-from pipeline.config import load_config, ProjectConfig
+from pipeline.config import (
+    ProjectConfig,
+    list_projects,
+    load_config,
+    load_local_config,
+    resolve_current_project,
+    set_current_project,
+)
 from pipeline.parser import ChapterPlanParser, ParseResult, ParserError
 from pipeline.orchestrator import Orchestrator, PanelResult, PageResult
 from pipeline.provenance import ProvenanceStore
@@ -84,6 +91,40 @@ def _print_page_result(result: PageResult) -> None:
         print(f"\n  \033[33m{result.failed_count} panel(s) failed\033[0m")
 
 
+def _current_config():
+    """Load the config for the CURRENT project (DESIGN.md §18).
+
+    The current project is machine-local state in the gitignored
+    local_config.yaml at the system root; switch with `set-current-project`.
+    """
+    return load_config(resolve_current_project())
+
+
+# -- Command: set-current-project --------------------------------------------
+
+def cmd_set_current_project(args: argparse.Namespace) -> int:
+    """Show or set the current project (machine-local, gitignored state)."""
+    if args.name:
+        try:
+            canonical = set_current_project(args.name)
+        except FileNotFoundError as e:
+            print(f"\033[31mError: {e}\033[0m")
+            return 1
+        print(f"\033[32mCurrent project: {canonical}\033[0m")
+        return 0
+
+    local = load_local_config()
+    available = list_projects()
+    if local.current_project:
+        print(f"Current project: {local.current_project}")
+    else:
+        print("Current project: (none set)")
+    print(f"Available: {', '.join(available) if available else '(none)'}")
+    if local.assets_root:
+        print(f"Assets root: {local.assets_root}")
+    return 0
+
+
 # -- Command: produce --------------------------------------------------------
 
 def cmd_produce(args: argparse.Namespace) -> int:
@@ -104,7 +145,7 @@ def _produce_chapter(args: argparse.Namespace) -> int:
     """Generate a Chapter Plan from a synopsis using GPT-4o (legacy path)."""
     from producer import ChapterPlanProducer
 
-    config = load_config(args.project)
+    config = _current_config()
 
     # Read synopsis from --synopsis or --synopsis-file
     if args.synopsis_file:
@@ -161,7 +202,7 @@ def cmd_parse(args: argparse.Namespace) -> int:
 
 def _parse_chapter(args: argparse.Namespace) -> int:
     """Parse a Chapter Plan into PanelSpecs (legacy path)."""
-    config = load_config(args.project)
+    config = _current_config()
     parser = ChapterPlanParser(config)
 
     print(f"Parsing Chapter {args.chapter}...")
@@ -212,7 +253,7 @@ def _progress_printer(msg: str) -> None:
 
 def cmd_produce_scene(args: argparse.Namespace) -> int:
     """Produce a scene from an input file via the two-stage Scene Producer."""
-    config = load_config(args.project)
+    config = _current_config()
     if config.scene is None:
         print("\033[31mError: project.yaml has no 'scene' block (required for scene mode).\033[0m")
         return 1
@@ -251,7 +292,7 @@ def cmd_produce_scene(args: argparse.Namespace) -> int:
 
 def cmd_parse_scene(args: argparse.Namespace) -> int:
     """Parse a scene file into PanelSpecs (Phase 1 parser, full gauntlet)."""
-    config = load_config(args.project)
+    config = _current_config()
     if config.scene is None:
         print("\033[31mError: project.yaml has no 'scene' block (required for scene mode).\033[0m")
         return 1
@@ -306,9 +347,9 @@ def _parse_scene_target(config: ProjectConfig, scene_arg: str):
 
 def cmd_generate(args: argparse.Namespace) -> int:
     """Generate panel images."""
-    config = load_config(args.project)
-
     # -- Scope dispatch: chapter (legacy) or scene (Scope Redesign) ---------
+    # Scope checks run before config resolution so a missing scope gives a
+    # useful error even when no current project is set.
     if getattr(args, "scene", None):
         if args.chapter:
             print("Error: --chapter and --scene are mutually exclusive.")
@@ -317,11 +358,13 @@ def cmd_generate(args: argparse.Namespace) -> int:
             print("Error: --page applies to chapters only. Scenes are unpaginated")
             print("       (page slicing is a post-production concern).")
             return 1
-        return _generate_scene_command(config, args)
+        return _generate_scene_command(_current_config(), args)
 
     if not args.chapter:
         print("Error: provide --scene <id> (or --chapter <n> for the legacy path).")
         return 1
+
+    config = _current_config()
 
     # Parse the chapter to get PanelSpecs
     parser = ChapterPlanParser(config)
@@ -589,7 +632,7 @@ def cmd_regenerate(args: argparse.Namespace) -> int:
                   "--scene-prompt, or a PanelSpec override (--shot-type/--mood/--description).")
             return 1
 
-    config = load_config(args.project)
+    config = _current_config()
 
     # -- Source the PanelSpec + context window: chapter or scene -----------
     if getattr(args, "scene", None):
@@ -705,7 +748,7 @@ def cmd_regenerate(args: argparse.Namespace) -> int:
 
 def cmd_list(args: argparse.Namespace) -> int:
     """List panels or provenance records."""
-    config = load_config(args.project)
+    config = _current_config()
 
     if args.what == "panels":
         return _list_panels(config, args)
@@ -852,7 +895,7 @@ def _list_provenance(config: ProjectConfig, args: argparse.Namespace) -> int:
 
 def cmd_status(args: argparse.Namespace) -> int:
     """Show generation status for a scene (default) or chapter (legacy)."""
-    config = load_config(args.project)
+    config = _current_config()
     prov = ProvenanceStore(config.output_dir)
 
     if getattr(args, "scene", None):
@@ -930,7 +973,7 @@ def cmd_status(args: argparse.Namespace) -> int:
 
 def cmd_validate(args: argparse.Namespace) -> int:
     """Validate generated panel(s) (scene default; --chapter = legacy path)."""
-    config = load_config(args.project)
+    config = _current_config()
 
     # -- Scope dispatch: scene (default) or chapter (legacy) -----------
     if getattr(args, "scene", None):
@@ -1147,17 +1190,29 @@ examples (scene path is the default; --chapter selects the legacy path):
     )
 
     parser.add_argument(
-        "--project",
-        default=".",
-        help="Path to the project root (default: current directory)",
-    )
-    parser.add_argument(
         "--verbose", "-v",
         action="store_true",
         help="Enable verbose logging (pipeline internals)",
     )
 
     subparsers = parser.add_subparsers(dest="command", required=True)
+
+    # -- set-current-project --
+    p_setproj = subparsers.add_parser(
+        "set-current-project",
+        help="Show or set the current project (machine-local)",
+        description=(
+            "Sets the current project by folder name under projects/ "
+            "(case-insensitive). Persisted to the gitignored local_config.yaml "
+            "at the system root. With no argument, shows the current project "
+            "and lists available ones."
+        ),
+    )
+    p_setproj.add_argument(
+        "name", nargs="?",
+        help="Project folder name under projects/ (e.g. iron-city)",
+    )
+    p_setproj.set_defaults(func=cmd_set_current_project)
 
     # -- produce --
     p_produce = subparsers.add_parser(

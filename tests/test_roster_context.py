@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
 from roster_context import CONCEALMENT_MARKER, build_character_context_lines
 
-PROJECT_ROOT = Path(__file__).parent.parent
+PROJECT_ROOT = Path(__file__).parent.parent / "projects" / "iron-city"
 
 
 def load_char(character_id: str) -> dict:

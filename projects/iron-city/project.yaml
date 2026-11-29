@@ -33,10 +33,6 @@ scene:
   bleed_px: 30
   gutter_px: 20
 
-# External storage for reference images (PNGs are gitignored, synced via scripts/sync_assets.py).
-# Path is relative to project root, or absolute. Leave commented to use --source flag instead.
-assets_source: ../GNP Reference
-
 notes: "A noir graphic novel set in a near-future city."
 
 # Image generation backend configuration.

@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 from pipeline import cli
 from pipeline.config import load_config
 
-PROJECT_ROOT = Path(__file__).parent.parent
+PROJECT_ROOT = Path(__file__).parent.parent / "projects" / "iron-city"
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 FIXTURE_SCENE = FIXTURES_DIR / "fixture_scene_minimal.yaml"
 
@@ -121,7 +121,7 @@ class TestParseDispatch:
     def test_bare_parse_real_fixture_scene(self, tmp_path, monkeypatch, capsys):
         """End-to-end: `parse <fixture scene file>` runs the real scene parser
         (offline) through the new default path, writing to tmp output."""
-        monkeypatch.setattr(cli, "load_config", lambda *_: tmp_config(tmp_path))
+        monkeypatch.setattr(cli, "_current_config", lambda: tmp_config(tmp_path))
         rc = cli.cmd_parse(SimpleNamespace(project=".", chapter=None,
                                            scene=str(FIXTURE_SCENE)))
         assert rc == 0
@@ -140,7 +140,7 @@ class TestParseDispatch:
 class TestSceneListStatus:
 
     def test_list_panels_scene(self, tmp_path, monkeypatch, capsys):
-        monkeypatch.setattr(cli, "load_config", lambda *_: tmp_config(tmp_path))
+        monkeypatch.setattr(cli, "_current_config", lambda: tmp_config(tmp_path))
         rc = cli.cmd_list(SimpleNamespace(project=".", what="panels",
                                           scene=str(FIXTURE_SCENE),
                                           chapter=None, panel=None))
@@ -150,14 +150,14 @@ class TestSceneListStatus:
         assert "Element" in out  # grouped by element, not page
 
     def test_list_panels_requires_scope(self, tmp_path, monkeypatch, capsys):
-        monkeypatch.setattr(cli, "load_config", lambda *_: tmp_config(tmp_path))
+        monkeypatch.setattr(cli, "_current_config", lambda: tmp_config(tmp_path))
         rc = cli.cmd_list(SimpleNamespace(project=".", what="panels",
                                           scene=None, chapter=None, panel=None))
         assert rc == 1
         assert "legacy" in capsys.readouterr().out
 
     def test_status_scene(self, tmp_path, monkeypatch, capsys):
-        monkeypatch.setattr(cli, "load_config", lambda *_: tmp_config(tmp_path))
+        monkeypatch.setattr(cli, "_current_config", lambda: tmp_config(tmp_path))
         rc = cli.cmd_status(SimpleNamespace(project=".", scene=str(FIXTURE_SCENE),
                                             chapter=None))
         assert rc == 0
@@ -165,7 +165,7 @@ class TestSceneListStatus:
         assert "Status" in out and "Not generated:" in out
 
     def test_status_requires_scope(self, tmp_path, monkeypatch, capsys):
-        monkeypatch.setattr(cli, "load_config", lambda *_: tmp_config(tmp_path))
+        monkeypatch.setattr(cli, "_current_config", lambda: tmp_config(tmp_path))
         rc = cli.cmd_status(SimpleNamespace(project=".", scene=None, chapter=None))
         assert rc == 1
         assert "legacy" in capsys.readouterr().out
@@ -191,7 +191,7 @@ class TestValidateDispatch:
 
     def test_scene_validate_dispatches_to_shared_loop(self, tmp_path, monkeypatch):
         seen = {}
-        monkeypatch.setattr(cli, "load_config", lambda *_: tmp_config(tmp_path))
+        monkeypatch.setattr(cli, "_current_config", lambda: tmp_config(tmp_path))
 
         def fake_validate(config, panels):
             seen["n"] = len(panels)
@@ -203,7 +203,7 @@ class TestValidateDispatch:
         assert seen["n"] > 0
 
     def test_scene_validate_panel_filter_miss(self, tmp_path, monkeypatch, capsys):
-        monkeypatch.setattr(cli, "load_config", lambda *_: tmp_config(tmp_path))
+        monkeypatch.setattr(cli, "_current_config", lambda: tmp_config(tmp_path))
         rc = cli.cmd_validate(SimpleNamespace(project=".", scene=str(FIXTURE_SCENE),
                                               chapter=None, page=None,
                                               panel="s999_l99_st99_pn99"))
@@ -230,8 +230,9 @@ class TestProduceSceneModelDefault:
     handler must fall back to gpt-4o — live failure was OpenAI 400
     'you must provide a model parameter'."""
 
-    def test_produce_scene_falls_back_when_model_none(self, monkeypatch):
+    def test_produce_scene_falls_back_when_model_none(self, tmp_path, monkeypatch):
         import scene_producer as sp
+        monkeypatch.setattr(cli, "_current_config", lambda: tmp_config(tmp_path))
 
         seen = {}
 

@@ -113,34 +113,42 @@ A panel is fully reproducible from:
 
 ## 4. Project File Structure
 
+Since November 2026 the repository is a **system root** holding the application, and each
+independent project lives under `projects/` (see §18 for the multi-project architecture).
+
 ```
-{project_root}/
-├── project.yaml              # Root config. Compiler reads this first.
-├── style.yaml                # Global visual style. Injected into every generation.
-├── characters/
-│   └── {character_id}.yaml   # One file per character.
-├── environments/
-│   └── {environment_id}.yaml # One file per environment/location.
-├── layouts/
-│   └── {layout_id}.yaml      # One file per layout template.
-├── chapters/
-│   └── chapter_{N}.yaml      # Chapter Plans. Written by Producer, edited by human.
-├── schemas/
-│   ├── project.schema.json
-│   ├── style.schema.json
-│   ├── character.schema.json
-│   ├── environment.schema.json
-│   ├── layout.schema.json
-│   └── chapter_plan.schema.json
-└── output/
-    └── {panel_id}.png        # Generated panel assets.
+{system_root}/
+├── src/                      # Application source (see §3)
+├── tests/  scripts/          # Test suite, asset sync and maintenance scripts
+├── schemas/                  # Format contract — shared by all projects
+├── local_config.yaml         # Machine-local state (gitignored): current_project, assets_root
+└── projects/
+    └── {project_id}/
+        ├── project.yaml          # Project config. Compiler reads this first.
+        ├── style.yaml            # Global visual style. Injected into every generation.
+        ├── characters/
+        │   └── {character_id}.yaml
+        ├── environments/
+        │   └── {environment_id}.yaml
+        ├── layouts/
+        │   └── {layout_id}.yaml
+        ├── templates/            # Scene-mode template registry (panels/strips/layouts)
+        ├── chapters/
+        │   └── chapter_{N}.yaml  # Chapter Plans (legacy path)
+        ├── scenes/
+        │   └── c{NN}_s{NNN}.yaml # Scene Plan files
+        ├── scene_inputs/
+        ├── assets_manifest.yaml  # Reference-image manifest (PNGs are gitignored)
+        └── output/
+            └── {panel_id}_attempt_{N}.png   # Generated panel assets (gitignored)
 ```
 
 **Storage:** Local directory on disk. No database, no Git requirement, no external API for storage.
 
 **Format:** YAML for all structured config. JSON for schemas and runtime artifacts (PanelSpec). PNG for generated panel output.
 
-**Compiler access:** Reads `project.yaml` at startup; resolves all other paths from there.
+**Compiler access:** Reads the current project's `project.yaml` at startup (resolved from
+`local_config.yaml`); all project paths resolve from the project root, schemas from the system root.
 
 ---
 
@@ -1326,3 +1334,52 @@ Panel entries and the scene header accept optional additive fields. A future fie
 **Addendum 3 (exclusion-cue convention, shared with the chapter producer):** Stage-2 roster context now uses the shared deterministic builder `src/roster_context.py` (see §7 exclusion-cue convention): `rarely seen` physical-description fields are suppressed as writing cues, and character exclusions are promoted to `IDENTITY RULE` lines. This is the first layer of the item-29 exclusion work; the second layer (a pre-commit gate checking returned panel prose against rostered characters' exclusions) remains open. Environment exclusions keep their existing footnote format.
 
 **Phase 3 cutover (COMPLETE, October 2026):** `pipeline_mode` default is now `scene` (config fallback and `project.yaml`), and the CLI is scene-first everywhere — `--chapter` is the explicit legacy opt-in. Concretely: `produce <input>` / `parse <scene>` are the scene commands by default (chapter behavior via `--chapter`; `produce-scene` / `parse-scene` remain as aliases); `generate` / `regenerate` scope error text names `--scene` first; `list panels`, `status`, and `validate` accept `--scene` (scene panels grouped by element; `--page` rejected for scenes — unpaginated per §16.3); the validation loop is shared by both paths via `_validate_panels`. Scope dispatch semantics: **explicit flags always win**; the `pipeline_mode` flag records the project's active path and sets defaults — it never blocks either path. The known pre-cutover work item (element-grouped surrounding-panel context, no `page_id` in scene PanelSpecs) shipped early with scene-scoped generation and carries over unchanged. Chapter path frozen per §16.9; old-path test breakage remains the natural deletion trigger.
+
+## 18. Multi-Project Architecture
+
+**Status:** Implemented November 2026 (TODO item 32).
+
+The repository is the **system root**; each work of fiction is an independent **project** under `projects/`. No sharing between projects — duplicated assets are the accepted cost of full independence. A future shared-asset registry, if ever wanted, would slot in as a resolver layer above `assets_root`; nothing is built for it now.
+
+### Layout
+
+```
+<system root>/                     ← repository
+  src/  tests/  scripts/  schemas/ ← application + format contracts
+  DESIGN.md  README.md  .gitignore
+  local_config.yaml                ← gitignored, machine-local state
+  projects/
+    <project_id>/                  ← e.g. iron-city
+      project.yaml  style.yaml
+      characters/  environments/  layouts/
+      chapters/  scenes/  scene_inputs/  templates/
+      output/                      ← gitignored (PNGs, PanelSpecs, provenance)
+      assets_manifest.yaml
+```
+
+Two roots, two rules:
+- **System-level** (shared by all projects): `src/`, `tests/`, `scripts/`, `schemas/`, docs. The schemas define the *format contract* and are loaded from the system root — `load_config` resolves `schemas_dir` from `_SYSTEM_ROOT`, never from the project.
+- **Project-level** (independent per project): everything under `projects/<name>/`. All paths inside `project.yaml` remain relative to the project root, so the file is location-independent within its folder.
+
+### Current-project resolution
+
+`local_config.yaml` at the system root (gitignored — it is machine state, not source):
+
+```yaml
+current_project: iron-city        # canonical folder casing, matched case-insensitively
+assets_root: "../GNP Reference"   # external reference library root (machine-local path)
+```
+
+- `set-current-project <name>` persists the canonical folder casing (case-insensitive input match) and validates the folder contains `project.yaml`. With no argument it prints the current project and the available list.
+- Every CLI command resolves the current project through `resolve_current_project()`; there is **no `--project` flag** — one resolution mechanism, no ambiguity. Switching projects is the way to target another one.
+- Missing or stale current project → `FileNotFoundError` naming the fix (`set-current-project`) and listing available projects.
+
+### External reference library
+
+`assets_root` mirrors `projects/`: each project has an identically-named subfolder (`<assets_root>/<project folder name>/characters/...`). `scripts/sync_assets.py` derives the source as `assets_root / <current project folder name>`, so `assets_source` no longer lives in `project.yaml` (a machine-local path never belongs in committed source). `--source` still overrides for one-off syncs.
+
+### Consequences
+
+- `output/` and provenance are isolated per project by construction — no cross-project contamination.
+- `pipeline_mode`, geometry, style, and asset rosters are all per-project; projects may run different pipeline paths.
+- Tests treat the migrated project as a fixture: `PROJECT_ROOT` in test modules points at `projects/iron-city`, while `SYSTEM_ROOT` (repo root) is used for `tests/fixtures` and schemas.

@@ -29,7 +29,8 @@ from pipeline.orchestrator import Orchestrator, PanelResult
 from pipeline.provenance import ProvenanceStore
 from pipeline.backend import GenerationResult
 
-PROJECT_ROOT = Path(__file__).parent.parent
+SYSTEM_ROOT = Path(__file__).parent.parent
+PROJECT_ROOT = Path(__file__).parent.parent / "projects" / "iron-city"
 
 
 # -- Fixtures ----------------------------------------------------------------
@@ -39,7 +40,7 @@ def config():
     return load_config(str(PROJECT_ROOT))
 
 
-FIXTURES_DIR = PROJECT_ROOT / "tests" / "fixtures"
+FIXTURES_DIR = SYSTEM_ROOT / "tests" / "fixtures"
 
 
 @pytest.fixture

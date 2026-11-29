@@ -30,7 +30,7 @@ from scene_producer import (
 )
 
 
-PROJECT_ROOT = Path(__file__).parent.parent
+PROJECT_ROOT = Path(__file__).parent.parent / "projects" / "iron-city"
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 
 
