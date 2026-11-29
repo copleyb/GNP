@@ -1,0 +1,18 @@
+version: '1.0'
+generated_at: '2026-11-29T05:52:45Z'
+project_id: steamboat
+assets:
+- path: characters/Willie/willie.png
+  sha256: aa9ac7049fdecb7a37d4cef5c35d855eb95dadd17aaefd5f9f53a92f566739cb
+  size_bytes: 524411
+  asset_type: character
+  entity_id: Willie
+  ref_id: willie
+  purpose: establishing_shot
+- path: environments/Steamboat/steamboat_environment.png
+  sha256: 41c915be6614be32e17d909c7833f98e3121358ca42414de51e182e34caad5f4
+  size_bytes: 142362
+  asset_type: environment
+  entity_id: Steamboat
+  ref_id: steamboat_environment
+  purpose: establishing_shot
