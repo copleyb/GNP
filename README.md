@@ -59,6 +59,19 @@ current_project: iron-city
 assets_root: "../GNP Reference"   # mirrors projects/ — one subfolder per project
 ```
 
+### Starting a new project
+
+```bash
+# Scaffold projects/<name>/ with skeleton configs and a copy of the template registry
+PYTHONPATH=src python -m pipeline.cli new-project second-book --title "Second Book"
+```
+
+Creates the directory skeleton, a schema-valid `project.yaml` and `style.yaml`
+(placeholders marked `TODO`), copies `templates/` from the current project, mirrors
+`<assets_root>/second-book/` for reference images, and switches the current project.
+Use `--templates-from <project>` to copy templates from a specific project,
+`--no-reference-dir` to skip the mirror, and `--no-switch` to stay on the current one.
+
 ### Usage
 
 All commands run via `PYTHONPATH=src python -m pipeline.cli` from the repo root and
