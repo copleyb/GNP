@@ -1,0 +1,49 @@
+# project.yaml — Steamboat
+# project_id is immutable once set. Do not change it after production has begun.
+
+project_id: steamboat
+title: "Steamboat"
+version: "0.1.0"
+compiler_version: "1.0.0"
+
+style: style.yaml
+characters_dir: characters/
+environments_dir: environments/
+layouts_dir: layouts/
+chapters_dir: chapters/
+scenes_dir: scenes/
+scene_inputs_dir: scene_inputs/
+templates_dir: templates/
+output_dir: output/
+
+# "scene" = scene-plan path (active); "chapter" = legacy chapter-plan path.
+pipeline_mode: scene
+
+# Scene-mode geometry defaults (DESIGN.md §16.3). Templates carry no geometry —
+# the Scene Parser flows everything with these. A4 @ 300dpi, 30px bleed.
+scene:
+  page_width_px: 2480
+  page_height_px: 3508
+  bleed_px: 30
+  gutter_px: 20
+
+notes: ""
+
+image_generation:
+  backend: "openai"
+  model: "gpt-image-2"
+  quality: "high"
+  reference_budget: 8
+  thinking: "medium"
+  seed: null
+
+scene_prompt:
+  model: "gpt-4o-mini"
+  context_profile: "default_v1"
+
+validation:
+  threshold: 0.80
+  weights:
+    character_consistency: 0.6
+    style_adherence: 0.4
+  max_regeneration_attempts: 3

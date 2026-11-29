@@ -1,0 +1,27 @@
+# style.yaml — Steamboat
+# Global visual style. The compiler injects these tokens into EVERY generation,
+# so this file is the project's art DNA. Edit freely; it is not derived state.
+
+style_id: steamboat
+version: "0.1.0"
+
+visual_style:
+  # TODO: replace every placeholder below with this project's actual art direction.
+  label: "cartoon monotone"
+  description: >
+    Simple, 1950's era black and white cartoon. Cute, clean, happy and enjoyable.
+  prompt_tokens: >
+    cartoon, clean with no detail, black and white, solid lines, simple and pleasing
+  color_palette: >
+    grayscale only
+  line_weight: "bold, clean, heavy lines; simple and effective"
+  shading_approach: "simplistic cartoon impressionism"
+
+forbidden_elements:
+  - "no photorealistic rendering"
+  - "no text, letters, numbers, or symbols of any kind"
+  - "no speech bubbles"
+  - "no captions"
+  - "no watermarks"
+
+lighting_defaults: "basic, simple cartoon"

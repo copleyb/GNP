@@ -1,0 +1,21 @@
+# steamboat.yaml — Environment definition for the steamboat.
+
+environment_id: steamboat
+display_name: "Steamboat"
+version: "1.0.0"
+
+description: >
+  A monotone, cartoon speedboat afloat on a generic river.
+
+prompt_tokens:
+  identity: "basic cartoon speedboat, afloat on a simple river"
+
+  exclusions:
+    - "no color"
+
+references:
+  - ref_id: steamboat_environment
+    file: city_exterior/steamboat_environment.png
+    purpose: establishing_shot
+    priority: 1
+    notes: "Basic side-view shot of the steamboat on the river."

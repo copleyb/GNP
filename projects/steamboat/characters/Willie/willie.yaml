@@ -1,0 +1,37 @@
+# willie.yaml — Character definition for Willie, the protagonist of the river.
+# One file per character in characters/. Filename must match character_id.
+
+character_id: willie
+display_name: "Willie"
+version: "1.0.0"
+
+physical_description:
+  build: "lean"
+  height_relative: "short"
+  hair: "none"
+  eyes: "bright, excited"
+  skin: "black"
+  distinctive_features:
+    - "a cute cartoon mouse"
+    - "wears a pair of shorts and a comic positive expression"
+
+costumes:
+  default:
+    description: "High-waist, button shorts, clogs, and a stovepipe captain's hat"
+  variants:
+
+# identity is costume-agnostic — describes the person, not the outfit.
+# The Parser composes the full identity string at parse time by appending the costume description.
+prompt_tokens:
+  identity: "Steamboat Willie, the cute cartoon mouse who drives a boat down the river"
+  exclusions:
+    - "no color"
+    - "nothing lewd or adult"
+
+references:
+  - ref_id: willie
+    file: willie/willie.png
+    purpose: establishing_shot
+    priority: 1
+    costume: default
+    notes: "Representative view, driving the boat."
