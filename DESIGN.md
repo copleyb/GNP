@@ -1431,3 +1431,96 @@ Confirmed by the project owner (Dec 2026): this is the wanted behaviour, especia
 ### Interaction with `new-project`
 
 A freshly scaffolded project has an empty roster, which validates cleanly — empty and missing directories are both legal (git does not track empty directories, so a clone of a scaffolded project has none at all).
+
+## 20. Continuity Transmission Model (TODO item 31)
+
+**Status:** design locked December 2026, implementation pending. Item 34 (spatial state model) is a separate design session and is not covered here.
+
+### The finding that drives the design
+
+The **Scene Prompt Generator is a lossy rewriter**. It receives prose plus context and is instructed to emit 2-4 sentences. Any state we express only in prose is therefore not guaranteed to reach gpt-image-2: it can be rephrased, compressed or dropped. The evidence is s705, where fifteen attempts using the same `city_exterior/ref_establishing.png` produced fifteen different skies, and s707, where every static anchor improved while every transient category drifted unchanged.
+
+An audit of what each continuity mechanism actually transmits:
+
+| Mechanism | Carries | Cannot carry |
+|---|---|---|
+| Scene narrative (stage 1) | Whole-scene prose, injected into every element and every panel's SPG prompt | Per-panel state: it is the same string for every panel |
+| WHERE-WE-LEFT-OFF handoff | Previous element's final panel prose, once per element boundary; rule 11 asks only that costumes and carried props persist | Position, time, camera axis |
+| Adjacent descriptions → SPG | Same-element previous/next, plus previous element's last panel at element starts | Anything the rewriter does not consider worth restating |
+| Reference images + layer 8 | Appearance, identity, costume | Geometry: presence is not arrangement |
+| Scene seed / panel_seed | Loose render reproducibility; negative-space gating | Nothing semantic |
+
+Two further carriers exist but were not in the original inventory: **PanelSpec geometry** is real but expresses *page* space (aspect ratio, composition), not world space; and the **`continuity` block (`time_of_day`, `location`)** still builds prompt lines in the SPG but is populated only by the chapter parser, so in scene mode it is dead.
+
+### The two-tier model
+
+1. **Deterministic layers carry invariant state.** They are compiled into the prompt and the rewriter never interprets them. Layers 1 (style), 6 (exclusions) and 8 (reference descriptions) already work this way.
+2. **The rewriter keeps what it is good at:** composition, camera framing, action phrasing, and variation between adjacent panels.
+3. **Prose is never the carrier of an invariant.** Batch authorship improves the *probability* of prose coherence; it does not guarantee pixels.
+
+### environment_state
+
+A new optional scene-header field. The dormant chapter-path `continuity.time_of_day` hook is deliberately NOT reused.
+
+```yaml
+environment_state:
+  time_of_day: "late afternoon"
+  sky: "clear, pale blue grading warm at the horizon"
+  weather: "still, no precipitation"
+  lighting: "low warm key from frame left, long shadows"
+```
+
+- **Schema is deliberately open** (`additionalProperties: true`), unlike every other object in our schemas. The environment model is slated for redesign, and the schema must not obstruct experimentation.
+- **The compiler renders whatever keys exist, generically**, rather than from a hardcoded template. A new speculative parameter therefore produces a real prompt line with zero code change.
+- **Authored by stage 1** (the chunker) alongside `narrative`, since stage 1 is the scene-level author. Hand-editing the scene file and re-parsing carries it forward.
+- **Compiled as a deterministic layer directly after environment identity**, and additionally given to the SPG as read-only constraint so composition does not contradict it. The layer guarantees the fact; the rewriter composes coherently around it.
+- **v1 is scene-level only.** Per-panel override (dusk falling mid-scene) is an additive extension.
+- **Commit-or-omit:** stage 1 must always emit concrete values, falling back to project/style defaults. An empty `environment_state` when the synopsis is silent would restore drift behind a field that merely looks like a fix.
+
+This section also discharges item 30 (environment continuity). Note that `lighting_defaults` in `style.yaml` currently reaches the image model only through the SPG's prose (it is absent from `_layer_style`), which is the weakest carrier we have.
+
+### Per-panel condition fields
+
+Two new optional per-panel fields, both deterministic:
+
+- **`condition` on each character entry**, alongside `costume`: `{id: hood, costume: null, condition: "bruised left cheek"}`. Covers injuries, damage, dirt, wetness, exhaustion. This is state with a *timeline*: acquired in one panel, it must persist forward. Live specimen: s705 "damage continuity absent".
+- **`environment_condition` on the panel**: broken window, overturned table, scattered papers. Per-panel rather than scene-level because damage appears mid-scene. Expected to be imperfect at first; it is being tried deliberately.
+
+### Categories that live elsewhere
+
+- **Props** (item 12) and **prop state** (fired, broken, wet) are not duplicated here.
+- **Costume state beyond variant selection** stays item 15 and item 3.
+- **Camera position / screen direction** (180-degree rule, eyeline match) and **scale-and-proportion consistency** are spatial continuity and belong to item 34.
+- **Category interactions must be named, not assumed away:** rain wets clothes (weather into condition), a fight damages the room (condition into environment condition), fire consumes props (state into prop state).
+
+### Batch authorship (option B: adopt after the deterministic layers land)
+
+Replaces N cold-start per-panel SPG calls with one call per scene that authors every panel's scene prompt together. Sequenced after the deterministic layers so it is designed once against a backbone that already guarantees invariants. Its value is then prose coherence and variation, cost, and richer regen context, not continuity guarantee.
+
+- **Unit: per scene.** Avoids inter-element seams entirely, and one call per scene is the natural unit once batching has already cut call volume.
+- **Failure: all-or-nothing per scene, 2 attempts total** (1 auto-retry) to start.
+- **Single-panel regeneration NEVER re-runs a batch.** It revises that panel's prompt using batch siblings as context only.
+- **Provenance:** additive `batch_id` + index inside the existing `scene_prompt` sub-record. Downstream 8-layer assembly is unchanged: one scene prompt per panel is still emitted.
+
+### Optional cross-scene context
+
+`--previous_scene <id>` and `--next_scene <id>`, independent and independently omittable, on the authorship command. Default is standalone authorship; the flags are reached for only when a seam needs bridging. Not a scene-header field and not a config default. They ship with batch authorship, since per-scene authorship makes the context nearly free (one block per scene call rather than per panel).
+
+**Leakage guard.** The prohibition lives in the system prompt rules (high authority) while the reference material lives in the user prompt (data, low authority), never the reverse. Two distinct framings:
+
+- *Previous scene*: already happened and appears earlier in the finished book; inherit state (appearance, costume, location, carried props, ambient conditions) but depict none of its events.
+- *Next scene*: has NOT happened yet; inherit nothing forward, do not foreshadow or include any costume change, injury, prop, location or character that appears only there; use it solely to avoid contradicting facts that must already be true at the end of the scene.
+
+Each block is labelled `REFERENCE MATERIAL, FOR CONTINUITY ONLY` with the source scene id named.
+
+**Build-time consequences.** Flags are per-invocation and therefore not persisted, so provenance must record which adjacent scenes were supplied or a later replay cannot reproduce the prompt. A supplied scene id must fail fast at argument handling if the scene file does not exist, listing available scenes.
+
+### The spatial seam
+
+Item 31 builds only the *carrier* for spatial state: a per-panel deterministic layer of the same generic form as `environment_state`. Item 34 defines what travels through it. The layer renderer is shared, but no per-panel spatial field is added to the schema until item 34 specifies its contents, to avoid doing item 34 badly and in advance.
+
+### Build order
+
+1. `environment_state`: field, stage-1 authoring, deterministic layer, SPG read-only context. Smallest slice, immediately testable, and the experiment that validates the two-tier thesis.
+2. Batch authorship per scene, 2 attempts, sibling-context regen, provenance additions.
+3. Cross-scene flags, which ride with the batch.
