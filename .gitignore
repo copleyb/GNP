@@ -8,6 +8,16 @@
 # for which images should exist. See scripts/sync_assets.py.
 # =============================================================================
 
+# -- Stale pre-migration paths (root level) --
+# These existed before the projects/<name>/ restructure and are NOT part of the
+# current layout. Kept as an anchored safety net: leftover copies on any machine
+# must never be committable again. Delete them locally instead.
+/characters/
+/environments/
+/output/
+/layouts/
+/chapters/
+
 # -- Reference images (gitignored, synced from external storage) --
 projects/*/characters/**/*.png
 projects/*/environments/**/*.png
