@@ -2,9 +2,15 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "scene_plan.schema.json",
   "title": "Scene Plan",
-  "description": "A Producer-generated scene file. Two content sections: elements (structure) and panels (content keyed by derived positional panel ID). See DESIGN.md §16.4.",
+  "description": "A Producer-generated scene file. Two content sections: elements (structure) and panels (content keyed by derived positional panel ID). See DESIGN.md \u00a716.4.",
   "type": "object",
-  "required": ["scene_id", "title", "narrative", "elements", "panels"],
+  "required": [
+    "scene_id",
+    "title",
+    "narrative",
+    "elements",
+    "panels"
+  ],
   "additionalProperties": false,
   "properties": {
     "scene_id": {
@@ -25,6 +31,17 @@
       "type": "string",
       "minLength": 1,
       "description": "Producer-written continuity storyboard. Feeds the Scene Prompt Generator's context."
+    },
+    "environment_state": {
+      "type": "object",
+      "description": "Optional ambient state of the world for this scene (time of day, sky, weather, lighting). Deliberately open: any scalar key is accepted so speculative parameters can be added without a schema change, and the compiler renders every key it finds generically into the prompt. Authored by the Producer's stage 1 and always committed, never empty.",
+      "additionalProperties": {
+        "type": [
+          "string",
+          "number",
+          "boolean"
+        ]
+      }
     },
     "elements": {
       "type": "array",
@@ -48,41 +65,67 @@
     "sceneElement": {
       "type": "object",
       "oneOf": [
-        { "$ref": "#/definitions/layoutRef" },
-        { "$ref": "#/definitions/stripRef" },
-        { "$ref": "#/definitions/panelRef" }
+        {
+          "$ref": "#/definitions/layoutRef"
+        },
+        {
+          "$ref": "#/definitions/stripRef"
+        },
+        {
+          "$ref": "#/definitions/panelRef"
+        }
       ],
       "description": "Ordered structural element. Array order = draw order (top-down scene flow)."
     },
     "layoutRef": {
       "type": "object",
-      "required": ["layout"],
+      "required": [
+        "layout"
+      ],
       "additionalProperties": false,
       "properties": {
-        "layout": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" }
+        "layout": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        }
       }
     },
     "stripRef": {
       "type": "object",
-      "required": ["strip"],
+      "required": [
+        "strip"
+      ],
       "additionalProperties": false,
       "properties": {
-        "strip": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" }
+        "strip": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        }
       }
     },
     "panelRef": {
       "type": "object",
-      "required": ["panel"],
+      "required": [
+        "panel"
+      ],
       "additionalProperties": false,
       "properties": {
-        "panel": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" }
+        "panel": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        }
       }
     },
     "panelContent": {
       "type": "object",
-      "required": ["description", "environment", "shot_type", "mood"],
+      "required": [
+        "description",
+        "environment",
+        "shot_type",
+        "mood"
+      ],
       "additionalProperties": false,
-      "description": "Content entry for one panel. Additive fields land here via deliberate schema version bumps (DESIGN.md §16.7).",
+      "description": "Content entry for one panel. Additive fields land here via deliberate schema version bumps (DESIGN.md \u00a716.7).",
       "properties": {
         "description": {
           "type": "string",
@@ -97,10 +140,14 @@
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["id"],
+            "required": [
+              "id"
+            ],
             "additionalProperties": false,
             "properties": {
-              "id": { "type": "string" },
+              "id": {
+                "type": "string"
+              },
               "costume": {
                 "type": "string",
                 "description": "Optional costume variant. Defaults to the character's default costume."
@@ -120,7 +167,9 @@
             "dutch_angle"
           ]
         },
-        "mood": { "type": "string" }
+        "mood": {
+          "type": "string"
+        }
       }
     }
   }

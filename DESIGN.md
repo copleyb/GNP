@@ -1434,7 +1434,7 @@ A freshly scaffolded project has an empty roster, which validates cleanly — em
 
 ## 20. Continuity Transmission Model (TODO item 31)
 
-**Status:** design locked December 2026, implementation pending. Item 34 (spatial state model) is a separate design session and is not covered here.
+**Status:** step 1 (`environment_state`) IMPLEMENTED December 2026. Batch authorship, per-panel condition fields and cross-scene flags remain design locked, implementation pending. Item 34 (spatial state model) is a separate design session and is not covered here.
 
 ### The finding that drives the design
 
@@ -1475,7 +1475,14 @@ environment_state:
 - **Authored by stage 1** (the chunker) alongside `narrative`, since stage 1 is the scene-level author. Hand-editing the scene file and re-parsing carries it forward.
 - **Compiled as a deterministic layer directly after environment identity**, and additionally given to the SPG as read-only constraint so composition does not contradict it. The layer guarantees the fact; the rewriter composes coherently around it.
 - **v1 is scene-level only.** Per-panel override (dusk falling mid-scene) is an additive extension.
-- **Commit-or-omit:** stage 1 must always emit concrete values, falling back to project/style defaults. An empty `environment_state` when the synopsis is silent would restore drift behind a field that merely looks like a fix.
+- **Commit-or-omit:** stage 1 must always emit concrete values, falling back to project/style defaults. An empty `environment_state` when the synopsis is silent would restore drift behind a field that merely looks like a fix. Enforced in code: a blank field fails the chunker's retry gate, exactly like a wrong chunk count.
+
+- **Ambient-class environment exclusions are superseded, not reconciled.** No exclusion-consistency rule was added to the chunker prompt (Ben's call, Dec 7). Instead, exclusions of the form "no clear sky" are to be **removed** from environment YAMLs: an effectively specified `environment_state` is the positive carrier for those facts, and a negative exclusion for the same fact is redundant and can contradict the committed state. Exclusions remain for universal prohibitions (text, speech bubbles, watermarks, lettering) and for things that must never appear in a given world.
+
+Two refinements made at implementation time:
+
+- **Values are scalars only** (`string | number | boolean`), not arbitrary JSON. Keys stay open, so speculative parameters need no schema change, but every value must be renderable as a prompt fragment. Nested objects are rejected.
+- **Stage 1 emits a fixed key set** (`time_of_day`, `sky`, `weather`, `lighting`). OpenAI strict mode forbids open objects in the structured-output schema, so the LLM can only author these four. The *scene file* schema stays open, so speculative keys added by hand still render generically — the constraint is on authoring, not on storage or rendering.
 
 This section also discharges item 30 (environment continuity). Note that `lighting_defaults` in `style.yaml` currently reaches the image model only through the SPG's prose (it is absent from `_layer_style`), which is the weakest carrier we have.
 

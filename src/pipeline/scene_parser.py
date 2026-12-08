@@ -560,6 +560,10 @@ class ScenePlanParser:
             "mood": content["mood"],
             "description": content["description"],
             "continuity_narrative": scene["narrative"],
+            # Ambient world state (time of day, sky, weather, lighting) — carried
+            # verbatim so the compiler can render it as a deterministic layer
+            # (DESIGN.md §20). Empty dict when the scene has none.
+            "environment_state": scene.get("environment_state") or {},
             "style": style_embedded,
             "panel_seed": self._generate_panel_seed(panel_id),
             "compiler_version": self.config.compiler_version,

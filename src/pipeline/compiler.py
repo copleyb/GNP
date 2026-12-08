@@ -273,6 +273,18 @@ class ScenePromptGenerator:
             identity = tokens.get("identity", "")
             parts.append(f"Character {char.get('display_name', '')}: {identity}")
 
+        # Environment state — read-only constraint. Compose consistently with it;
+        # it is also compiled into the prompt as a deterministic layer, so it
+        # cannot be dropped by rephrasing.
+        env_state = panel_spec.get("environment_state") or {}
+        if isinstance(env_state, dict) and env_state:
+            rendered = "; ".join(
+                f"{str(k).replace('_', ' ')}: {v}"
+                for k, v in env_state.items() if v not in (None, "")
+            )
+            if rendered:
+                parts.append(f"Environment state (fixed for this scene, do not change): {rendered}")
+
         # Continuity
         cont = panel_spec.get("continuity", {})
         if cont:
@@ -531,6 +543,32 @@ class PromptCompiler:
         tokens = env.get("prompt_tokens", {})
         parts = [tokens.get("identity", "").strip()]
         return ". ".join(p for p in parts if p)
+
+    def _layer_environment_state(self, panel_spec: dict[str, Any]) -> str:
+        """
+        Layer [3b]: ambient world state, rendered deterministically.
+
+        Carries time of day, sky, weather, lighting (and any speculative key the
+        author adds) from the scene header into EVERY panel prompt. This is the
+        invariant carrier that reference images cannot provide — s705 produced
+        fifteen different skies from one environment reference.
+
+        Keys are rendered generically, so a new parameter in the scene file works
+        with no code change. The Scene Prompt Generator also receives this state
+        as read-only context, but the guarantee comes from here: the rewriter can
+        drop prose, it cannot drop a deterministic layer.
+        """
+        state = panel_spec.get("environment_state") or {}
+        if not isinstance(state, dict):
+            return ""
+        parts = []
+        for key, value in state.items():
+            if value is None or value == "":
+                continue
+            parts.append(f"{str(key).replace('_', ' ')}: {value}")
+        if not parts:
+            return ""
+        return "Environment state (constant for the whole scene): " + "; ".join(parts) + "."
 
     def _layer_characters(self, panel_spec: dict[str, Any]) -> str:
         """Layer [4]: Character identity tokens (in array order)."""
@@ -821,6 +859,11 @@ class PromptCompiler:
         layer3 = self._layer_environment(panel_spec)
         if layer3:
             layers.append(layer3)
+
+        # [3b] Environment state (deterministic invariant carrier)
+        layer3b = self._layer_environment_state(panel_spec)
+        if layer3b:
+            layers.append(layer3b)
 
         # [4] Characters
         layer4 = self._layer_characters(panel_spec)

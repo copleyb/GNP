@@ -64,10 +64,18 @@ def make_panel(i: int, chars=None, env="city_exterior", description=None) -> dic
         "mood": "calm",
     }
 
-def chunker_ok(n_elements: int) -> dict:
+ENV_STATE = {
+    "time_of_day": "early morning",
+    "sky": "pale grey overcast",
+    "weather": "still, no precipitation",
+    "lighting": "flat cool light from overhead, soft shadows",
+}
+
+def chunker_ok(n_elements: int, env_state=None) -> dict:
     return {
         "narrative": NARRATIVE,
         "chunks": [f"Chunk {i} of the synopsis." for i in range(1, n_elements + 1)],
+        "environment_state": dict(env_state if env_state is not None else ENV_STATE),
     }
 
 def element_ok(count: int, **kwargs) -> dict:
@@ -171,7 +179,7 @@ class TestStage1Chunker:
 
     def test_chunk_count_mismatch_retries_then_succeeds(self, config):
         mock = MockLLM([
-            {"narrative": NARRATIVE, "chunks": ["only one"]},   # wrong count
+            {"narrative": NARRATIVE, "chunks": ["only one"], "environment_state": ENV_STATE},   # wrong count
             chunker_ok(2),                                       # retry ok
             element_ok(4),
             element_ok(3),
@@ -182,7 +190,7 @@ class TestStage1Chunker:
 
     def test_chunker_exhausts_retries(self, config):
         mock = MockLLM([
-            {"narrative": NARRATIVE, "chunks": ["one"]} for _ in range(3)
+            {"narrative": NARRATIVE, "chunks": ["one"], "environment_state": ENV_STATE} for _ in range(3)
         ])
         producer = make_producer(config, mock)
         with pytest.raises(SceneProducerLLMError, match="chunker"):
@@ -192,7 +200,7 @@ class TestStage1Chunker:
 
     def test_empty_narrative_rejected(self, config):
         mock = MockLLM([
-            {"narrative": "   ", "chunks": ["a", "b"]},
+            {"narrative": "   ", "chunks": ["a", "b"], "environment_state": ENV_STATE},
             chunker_ok(2), element_ok(4), element_ok(3),
         ])
         producer = make_producer(config, mock)

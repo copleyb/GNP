@@ -68,15 +68,31 @@ class SceneProducerLLMError(SceneProducerError):
 _CHUNKER_SCHEMA = {
     "type": "object",
     "additionalProperties": False,
-    "required": ["narrative", "chunks"],
+    "required": ["narrative", "chunks", "environment_state"],
     "properties": {
         "narrative": {"type": "string"},
         "chunks": {
             "type": "array",
             "items": {"type": "string"},
         },
+        # Ambient world state for the whole scene (DESIGN.md §20). Strict mode
+        # forbids open objects, so stage 1 emits this fixed set; the scene-file
+        # schema is open, so speculative keys added by hand still render.
+        "environment_state": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": ["time_of_day", "sky", "weather", "lighting"],
+            "properties": {
+                "time_of_day": {"type": "string"},
+                "sky": {"type": "string"},
+                "weather": {"type": "string"},
+                "lighting": {"type": "string"},
+            },
+        },
     },
 }
+
+_ENVIRONMENT_STATE_FIELDS = ("time_of_day", "sky", "weather", "lighting")
 
 _PANEL_CONTENT_SCHEMA = {
     "type": "object",
@@ -355,7 +371,17 @@ elements (each with its exact panel count). You produce TWO things:
 RULES:
 - The number of chunks MUST EXACTLY EQUAL the number of elements.
 - Never invent story that contradicts the synopsis.
-- The narrative covers the whole scene arc; the chunks divide it."""
+- The narrative covers the whole scene arc; the chunks divide it.
+
+3. An environment_state — the ambient conditions that must hold for the WHOLE
+   scene: time_of_day, sky, weather, lighting. These are rendered into every
+   panel prompt, so they must be concrete and visual, never vague.
+   COMMIT, NEVER OMIT: every one of the four fields must carry a specific
+   value. If the synopsis does not say, choose what the scene's mood and the
+   environment imply and commit to it — an empty or "unspecified" field lets
+   the look drift from panel to panel, which is the exact failure this
+   prevents. Describe lighting as a direction and quality (where the light
+   comes from, how hard the shadows are), because it must hold across panels."""
 
     def _build_chunker_user_prompt(self, scene_input: dict[str, Any], element_counts: list[int]) -> str:
         element_lines = []
@@ -377,7 +403,7 @@ Write the scene narrative and the per-element chunks."""
 
     def _call_chunker(self, scene_input: dict[str, Any], element_counts: list[int]) -> tuple[str, list[str]]:
         """
-        Stage 1: one LLM call — emits {narrative, chunks}.
+        Stage 1: one LLM call — emits {narrative, chunks, environment_state}.
 
         Retries up to MAX_RETRIES on chunk-count mismatch or empty narrative
         (the known structured-output weakness for array-length constraints).
@@ -392,6 +418,12 @@ Write the scene narrative and the per-element chunks."""
 
             narrative = result.get("narrative", "")
             chunks = result.get("chunks", [])
+            env_state = result.get("environment_state") or {}
+
+            blank = [
+                f for f in _ENVIRONMENT_STATE_FIELDS
+                if not str(env_state.get(f, "")).strip()
+            ]
 
             if not narrative or not narrative.strip():
                 last_error = SceneProducerLLMError("chunker returned empty narrative")
@@ -401,8 +433,16 @@ Write the scene narrative and the per-element chunks."""
                 )
             elif any(not c.strip() for c in chunks):
                 last_error = SceneProducerLLMError("chunker returned an empty chunk")
+            elif blank:
+                # Commit-or-omit (DESIGN.md §20): a blank ambient field would let
+                # the look drift panel to panel behind a field that looks fixed.
+                last_error = SceneProducerLLMError(
+                    f"chunker left environment_state blank: {', '.join(blank)}"
+                )
             else:
-                return narrative, chunks
+                return narrative, chunks, {
+                    f: str(env_state[f]).strip() for f in _ENVIRONMENT_STATE_FIELDS
+                }
 
             if attempt >= self.MAX_RETRIES:
                 raise SceneProducerLLMError(
@@ -627,6 +667,7 @@ Write the content for EXACTLY {panel_count} panels — your "panels" array MUST 
         narrative: str,
         element_panels: list[list[dict[str, Any]]],
         panel_ids: list[str],
+        environment_state: dict[str, str] | None = None,
     ) -> dict[str, Any]:
         """Assemble the scene dict: header verbatim from input, panels keyed by
         derived positional IDs (code maps array position -> ID; the LLM never
@@ -640,6 +681,10 @@ Write the content for EXACTLY {panel_count} panels — your "panels" array MUST 
         }
         if scene_input.get("chapter_tag"):
             scene["chapter_tag"] = scene_input["chapter_tag"]
+        if environment_state:
+            # Ambient state committed by stage 1 (DESIGN.md §20). Additive
+            # header field: scenes without it still parse.
+            scene["environment_state"] = environment_state
 
         id_cursor = 0
         for panels in element_panels:
@@ -738,7 +783,9 @@ Write the content for EXACTLY {panel_count} panels — your "panels" array MUST 
         element_counts = [len(ids) for ids in element_ids]
 
         # Stage 1: narrative + chunks
-        narrative, chunks = self._call_chunker(scene_input, element_counts)
+        narrative, chunks, environment_state = self._call_chunker(
+            scene_input, element_counts
+        )
         self._notify(f"Stage 1 complete: narrative written, {len(chunks)} chunks allocated")
 
         # Stage 2: sequential per-element calls with code-assembled handoff
@@ -765,7 +812,9 @@ Write the content for EXACTLY {panel_count} panels — your "panels" array MUST 
 
         # Assembly + parse gate + atomic commit
         self._notify("Parse gate: validating scene (schema, coverage, geometry)...")
-        scene = self._assemble_scene(scene_input, narrative, element_panels, panel_ids)
+        scene = self._assemble_scene(
+            scene_input, narrative, element_panels, panel_ids, environment_state
+        )
         file_path, parse_result = self._commit_through_parse_gate(scene)
         self._notify(f"Parse gate passed — committed {file_path.name}")
 
