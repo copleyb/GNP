@@ -1484,7 +1484,7 @@ Two refinements made at implementation time:
 - **Values are scalars only** (`string | number | boolean`), not arbitrary JSON. Keys stay open, so speculative parameters need no schema change, but every value must be renderable as a prompt fragment. Nested objects are rejected.
 - **Stage 1 emits a fixed key set** (`time_of_day`, `sky`, `weather`, `lighting`). OpenAI strict mode forbids open objects in the structured-output schema, so the LLM can only author these four. The *scene file* schema stays open, so speculative keys added by hand still render generically — the constraint is on authoring, not on storage or rendering.
 
-This section also discharges item 30 (environment continuity). Note that `lighting_defaults` in `style.yaml` currently reaches the image model only through the SPG's prose (it is absent from `_layer_style`), which is the weakest carrier we have.
+This section is believed to discharge item 30 (environment continuity), but **item 30 stays open** until several more scenes confirm it. Evidence so far: s709 (night, dark overcast, rainy and foggy, dim streetlights) held across all four panels, and s708 (mid-morning, clear blue, sunny, sharp shadows) matched its state. The pair is a clean A/B — same layout, same environment asset, opposite ambient state — which is encouraging but not conclusive. Slight drift potential is still visible to the author, so the item is annotated 'addressed, not complete' rather than done. Note that `lighting_defaults` in `style.yaml` currently reaches the image model only through the SPG's prose (it is absent from `_layer_style`), which is the weakest carrier we have.
 
 ### Per-panel condition fields
 
