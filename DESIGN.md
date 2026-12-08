@@ -1426,6 +1426,8 @@ Every problem found across every file is collected and raised as a single `Asset
 
 There is no bypass flag. A malformed asset anywhere in the roster blocks every command on that project, including commands that would not touch it. That is deliberate: the roster is project-wide state, and a project with an invalid asset file is broken in a way that should be visible immediately rather than at the next parse. Roster sizes are small (single digits to low tens), so the cost is negligible.
 
+Confirmed by the project owner (Dec 2026): this is the wanted behaviour, especially while work is driven from the command line — a validation error must never be left unfixed to be hunted down later.
+
 ### Interaction with `new-project`
 
 A freshly scaffolded project has an empty roster, which validates cleanly — empty and missing directories are both legal (git does not track empty directories, so a clone of a scaffolded project has none at all).
