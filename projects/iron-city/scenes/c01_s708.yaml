@@ -1,0 +1,66 @@
+scene_id: s708
+title: Hood jog day
+narrative: On a bright and sunny mid-morning, Hood sets off for a jog through his
+  neighborhood. As he runs, the vivid sunlight lights up the vibrant suburban scenery,
+  casting cheerful shadows across his path. He notices a woman walking her dog and
+  gives her a friendly wave. In response, she beams at him with a radiant smile, brightening
+  the morning even further. As Hood continues his run, his silhouette is seen waving
+  over his shoulder, capturing a moment of neighborly warmth before he jogs off into
+  the sunlit distance.
+elements:
+- layout: l_closing_4
+panels:
+  s708_l01_st01_pn01:
+    description: Hood is jogging energetically down a sunlit suburban street, his
+      body leaning slightly forward with determination. The morning sun casts sharp,
+      elongated shadows on the asphalt to the right of the screen, enhancing the vibrancy
+      of the scene. Hood wears his hooded jacket and baggy cargo pants, running with
+      ease and rhythm, feet in a mid-stride position, momentum evident in his posture.
+    characters:
+    - id: hood
+    environment: city_exterior
+    shot_type: wide
+    mood: dynamic
+  s708_l01_st01_pn02:
+    description: As Hood continues his jog, the scene shifts to a medium shot of him
+      spotting a woman walking her dog along the sidewalk. Hood is mid-stride, his
+      right hand raised in a friendly wave, the fingers relaxed. The woman, Alyssa,
+      stands to the left with her dog, a smile spreading across her face. Her eyes
+      are kind, exuding warmth as she meets his wave with open friendliness. The sunlight
+      highlights her blonde hair and off-white jacket, emphasizing her perceptive
+      expression.
+    characters:
+    - id: hood
+    - id: alyssa
+    environment: city_exterior
+    shot_type: medium
+    mood: neighborly
+  s708_l01_st01_pn03:
+    description: We move to a close-up of Alyssa's face, her features lit by warm
+      sunlight. Her eyes are fixed on Hood, her lips parted in a genuine, radiant
+      smile. Her hair is styled in a loose ponytail adorned with a braid. The soft,
+      natural light makes her expression all the more vivid, capturing Alyssa's kind
+      nature as she stands with her dog out of frame.
+    characters:
+    - id: alyssa
+    environment: city_exterior
+    shot_type: close_up
+    mood: warm
+  s708_l01_st02_pn01:
+    description: In the final shot, Hood is captured from behind as he jogs away,
+      turning slightly to wave over his shoulder with his left hand. His body language
+      reflects the carefree ease of the morning. The shadows cast behind him stretch
+      forward, while the bright sun highlights the back of his white hoodie. This
+      parting wave carries a sense of ongoing connection and the promise of returning,
+      as Hood moves along the sun-drenched path towards the horizon.
+    characters:
+    - id: hood
+    environment: city_exterior
+    shot_type: wide
+    mood: optimistic
+chapter_tag: c01
+environment_state:
+  time_of_day: mid-morning
+  sky: clear blue
+  weather: sunny
+  lighting: bright, vivid, with sharp shadows

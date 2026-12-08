@@ -1,0 +1,63 @@
+scene_id: s709
+title: Hood jog night
+narrative: Hood jogs through a dark, rain-soaked neighborhood, droplets hitting his
+  hood as he breathes in the cold, damp air. Despite the miserable weather, he maintains
+  a steady pace, occasionally glancing around. He spots a woman ahead walking her
+  dog and lifts a hand in a friendly wave. Her face lights up with a warm smile, an
+  unexpected brightness in the dreary night. As he moves past her, he affectionately
+  waves over his shoulder, continuing his run into the foggy distance.
+elements:
+- layout: l_closing_4
+panels:
+  s709_l01_st01_pn01:
+    description: Hood jogs along a rain-soaked street in the city, his hood pulled
+      up tightly to shield him from the heavy downpour. His white hoodie contrasts
+      sharply against the dark, damp asphalt, reflecting occasional neon lights. His
+      pace is steady and determined, feet splashing through small puddles with every
+      step. He is positioned on the left side in the foreground, with tall brutalist
+      buildings looming in the background.
+    characters:
+    - id: hood
+    environment: city_exterior
+    shot_type: wide
+    mood: determined
+  s709_l01_st01_pn02:
+    description: Hood is in a medium shot, jogging steadily with his head slightly
+      bowed forward, his eyes hidden under the shadow of his hood. Rain droplets cling
+      to the fabric of his hoodie. His hands in fingerless gloves pump rhythmically
+      at his sides as he maintains his pace. The scene captures his focused determination
+      against the gray, drizzling environment.
+    characters:
+    - id: hood
+    environment: city_exterior
+    shot_type: medium
+    mood: focused
+  s709_l01_st01_pn03:
+    description: Hood notices a woman walking her dog ahead and raises a hand in a
+      friendly wave. The woman's detail is minimized, positioned in the background
+      to the right. She wears a casual, loose blue jacket, holding an umbrella over
+      herself. Her posture and slight lean forward indicate a friendly response despite
+      the rain. Hood is on the left, his figure slightly turned as he acknowledges
+      her presence.
+    characters:
+    - id: hood
+    environment: city_exterior
+    shot_type: medium
+    mood: friendly
+  s709_l01_st02_pn01:
+    description: In the foreground, Hood continues his jog into the distance, slightly
+      turned, waving over his shoulder. The woman stands in the background with her
+      dog, smiling warmly. Fog begins to envelop the scene, adding a layer of mystery
+      and solitude as Hood vanishes into its depths. The urban setting fades slightly
+      into the mist, accentuating the moody atmosphere.
+    characters:
+    - id: hood
+    environment: city_exterior
+    shot_type: wide
+    mood: mysterious
+chapter_tag: c01
+environment_state:
+  time_of_day: night
+  sky: dark and overcast
+  weather: rainy and foggy
+  lighting: dim streetlights casting soft shadows

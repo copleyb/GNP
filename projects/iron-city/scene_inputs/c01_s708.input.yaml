@@ -1,0 +1,12 @@
+# The user owns STRUCTURE (elements); the producer does the rest (DESIGN.md §16.11).
+scene_id: s708
+chapter_tag: c01
+title: "Hood jog day"
+
+synopsis: |
+  Hood is jogging through a neighborhood mid-morning on a bright, sunny, vividly-lit day. He gives
+    a friendly wave to a woman walking her dog and she rewards him with a radiant smile. In
+    the final panel, we see him waving over his shoulder as he jogs away, back to the camera.    
+
+elements:
+  - layout: l_closing_4
