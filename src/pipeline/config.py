@@ -23,6 +23,8 @@ import shutil
 import yaml
 from jsonschema import validate as validate_schema
 
+from pipeline.asset_validation import validate_project_assets
+
 
 # -- System / project roots -------------------------------------------------
 #
@@ -249,6 +251,16 @@ def load_config(project_root: str | Path) -> ProjectConfig:
             weights=val["weights"],
             max_regeneration_attempts=val["max_regeneration_attempts"],
         )
+
+    # Fail-fast asset validation (DESIGN.md §19, item 27): the roster is
+    # validated at load so malformed character/environment/layout YAMLs name
+    # themselves at startup instead of surfacing as a bare TypeError mid-parse.
+    validate_project_assets(
+        characters_dir=characters_dir,
+        environments_dir=environments_dir,
+        layouts_dir=layouts_dir,
+        schemas_dir=schemas_dir,
+    )
 
     return ProjectConfig(
         project_id=project_data["project_id"],

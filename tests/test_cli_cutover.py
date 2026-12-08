@@ -81,8 +81,9 @@ class TestProduceDispatch:
         assert rc == 1
         assert "mutually exclusive" in capsys.readouterr().out
 
-    def test_chapter_path_requires_synopsis(self, capsys):
+    def test_chapter_path_requires_synopsis(self, tmp_path, monkeypatch, capsys):
         """Legacy chapter path with no synopsis fails before any LLM call."""
+        monkeypatch.setattr(cli, "_current_config", lambda: tmp_config(tmp_path))
         rc = cli._produce_chapter(SimpleNamespace(project=str(PROJECT_ROOT),
                                                   chapter=1, synopsis=None,
                                                   synopsis_file=None, model=None))
@@ -175,14 +176,16 @@ class TestSceneListStatus:
 
 class TestValidateDispatch:
 
-    def test_bare_validate_errors(self, capsys):
+    def test_bare_validate_errors(self, tmp_path, monkeypatch, capsys):
+        monkeypatch.setattr(cli, "_current_config", lambda: tmp_config(tmp_path))
         rc = cli.cmd_validate(SimpleNamespace(project=str(PROJECT_ROOT),
                                               scene=None, chapter=None,
                                               page=None, panel=None))
         assert rc == 1
         assert "legacy" in capsys.readouterr().out
 
-    def test_scene_validate_rejects_page(self, capsys):
+    def test_scene_validate_rejects_page(self, tmp_path, monkeypatch, capsys):
+        monkeypatch.setattr(cli, "_current_config", lambda: tmp_config(tmp_path))
         rc = cli.cmd_validate(SimpleNamespace(project=str(PROJECT_ROOT),
                                               scene="s702", chapter=None,
                                               page="1", panel=None))

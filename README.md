@@ -120,6 +120,13 @@ PYTHONPATH=src python -m pipeline.cli generate --chapter 1
 PYTHONPATH=src python -m pipeline.cli status --chapter 1
 ```
 
+### Asset validation
+
+Every command validates the whole roster at startup — character, environment and layout
+YAMLs against their schemas, plus the naming conventions (entity folder == id, lowercase;
+reference paths prefixed with `<entity_id>/`; costumes and ref ids consistent). Problems are
+reported together, naming file and field, before anything else runs. See DESIGN.md §19.
+
 ### Asset sync
 
 ```bash

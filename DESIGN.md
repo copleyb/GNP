@@ -1393,3 +1393,39 @@ start a project; hand-copying a folder remains possible but skips the validation
 - `output/` and provenance are isolated per project by construction — no cross-project contamination.
 - `pipeline_mode`, geometry, style, and asset rosters are all per-project; projects may run different pipeline paths.
 - Tests treat the migrated project as a fixture: `PROJECT_ROOT` in test modules points at `projects/iron-city`, while `SYSTEM_ROOT` (repo root) is used for `tests/fixtures` and schemas.
+
+## 19. Asset Validation at Load Time
+
+**Status:** Implemented December 2026 (TODO item 27). Module: `src/pipeline/asset_validation.py`.
+
+`load_config()` has always schema-validated `project.yaml` and `style.yaml`. Character, environment and layout YAMLs were read blind — which is how `character.schema.json` itself drifted unnoticed for weeks (fixed in `e187301`), and why a null `costumes.variants` key surfaced as a bare `TypeError: 'NoneType' object is not iterable` deep inside PanelSpec emission, naming no file.
+
+### Contract
+
+`load_config()` validates the **entire roster** before returning a `ProjectConfig`, so every CLI command fails fast:
+
+- every `characters/<id>/*.yaml` against `character.schema.json`
+- every `environments/<id>/*.yaml` against `environment.schema.json`
+- every `layouts/*.yaml` against `layout.schema.json` (legacy chapter path)
+
+Every problem found across every file is collected and raised as a single `AssetValidationError` listing file, JSON location and message — one run reports everything that is wrong, rather than one problem at a time.
+
+### Semantic checks (things a JSON schema cannot express)
+
+- **Entity folder name == entity id, exactly, and lowercase.** The parser resolves `characters/<id>/<id>.yaml`; a case mismatch works on Windows and fails on Linux.
+- **Entity YAML filename == `<id>.yaml`** — same reason: a renamed file makes the entity invisible to the parser.
+- **Reference `file` paths start with `<entity_id>/`** — refs resolve as `<characters_dir>/<file>`, so a copied reference block pointing at another entity's folder is wrong even though the file may exist. Checked against the entity id (not the folder name) so a folder/id mismatch does not cascade into one error per reference.
+- **Reference `costume` names a defined costume** (`default` or a declared variant id) — a cross-field rule schemas cannot express.
+- **`ref_id` is unique within an entity.**
+
+### Deliberately not checked
+
+**Whether the referenced PNG exists.** Reference images are gitignored and synced from external storage, so a fresh clone legitimately has none until `scripts/sync_assets.py sync` runs. Existence and hash verification remain `sync_assets.py check`'s job. Keeping the two separate means load-time validation never fails for a reason that `sync` is about to fix.
+
+### Trade-off accepted
+
+There is no bypass flag. A malformed asset anywhere in the roster blocks every command on that project, including commands that would not touch it. That is deliberate: the roster is project-wide state, and a project with an invalid asset file is broken in a way that should be visible immediately rather than at the next parse. Roster sizes are small (single digits to low tens), so the cost is negligible.
+
+### Interaction with `new-project`
+
+A freshly scaffolded project has an empty roster, which validates cleanly — empty and missing directories are both legal (git does not track empty directories, so a clone of a scaffolded project has none at all).
