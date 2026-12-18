@@ -1560,7 +1560,9 @@ The set is cuboids (ground, walls, buildings, openings, props), so a full 3D app
 - Deterministic and unit-testable like any other module; a few hundred boxes at 1024² renders in roughly a second.
 - A GL or D3D context is the painful part on Windows headless, which is why real-time APIs were rejected despite being the obvious-seeming choice.
 
-**Blockout appearance is deliberately schematic.** Flat colour per surface class (ground, wall, building, opening, prop) rather than uniform grey, per-face normal shading so depth reads, no textures, no outlines, no anti-aliasing. Distinct hues read as a diagram; grey boxes read as art with a bad style and get copied into the output.
+**Blockout appearance is deliberately schematic.** A class hue (ground, wall, building, opening, prop) rather than uniform grey, per-face normal shading so depth reads, no textures, no outlines, no anti-aliasing. Distinct hues read as a diagram; grey boxes read as art with a bad style and get copied into the output.
+
+**Within a class, every element gets its own tone.** Class colour alone is insufficient: two buildings facing the same way render identically and merge into a single silhouette, which is exactly the confusion a blockout exists to prevent. Elements are ranked by sorted `id` and dealt a slot from a fixed palette of four brightness levels by five warm/cool levels. The assignment is *ranked, not hashed*: a hash separates elements only by luck, and a hashed version left two neighbouring buildings 1.7 RGB units apart on the alley_rooftop prototype. Sorting by `id` makes the result independent of primitive order in the file, so a blockout stays a pure function of the set plus the camera. Verified on that prototype by measuring every pair of elements that actually share a pixel boundary: the weakest separation is 12.5 RGB units.
 
 ### Geometry is environment-only
 
