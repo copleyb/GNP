@@ -1655,7 +1655,7 @@ A per-panel camera record authored by the producer: position, look-at target, fi
 ### Prompt integration
 
 - The blockout takes **its own guaranteed reference slot per panel**, so a panel carries the environment reference, the blockout, and character references. A fixed slot stops the allocator quietly dropping it.
-- A **deterministic text layer states the camera in words as well as pixels**. Text and image reinforce each other; the layer guarantees the fact and the blockout shows it.
+- The **camera text layer sits at 2b**, a deterministic sub-layer immediately after layer 2 (Shot/Mood), and the Scene Prompt Generator receives it **read-only**, the same treatment `environment_state` gets. Framing belongs with shot language, and the rewriter has repeatedly demonstrated it drops what it cannot see. Its content is the camera record in words: camera height and position, look direction, field of view, roll, and `must_see` stated as what must appear in frame. The night and sunny prompts validated in the December prototype are its working template: a CAMERA paragraph followed by a WHAT MUST BE IN FRAME paragraph, in prose rather than numbers.
 - Layer 8 must describe the two references distinctly and explicitly, since gpt-image-2 infers nothing: image 1 is the finished art for this location, image 2 is a crude blockout of this specific view to be used for layout and camera only, never for appearance. Blur that distinction and grey boxes end up in the final art.
 
 ### Rendering, provenance and regeneration
@@ -1710,6 +1710,5 @@ Deliberately NOT faults: an FOV outside any range, a camera outside the set boun
 
 ### Not yet decided
 
-- **build_set acceptance gates.** How a generated set is verified before it is accepted, and what happens when it fails. Ben is proposing this.
-- **The camera text layer.** Which position in the 8-layer stack it occupies, and its exact wording. §20 reserved a per-panel deterministic layer for item 34 to fill; the camera record is that content.
-- **The 180-degree rule and eyeline match.** Recorded as *not checkable* rather than undecided: both need character world positions, which item 34 deliberately excludes by keeping posing in prose.
+- **build_set acceptance gates.** How a generated set is verified before acceptance, and what happens when it fails. Ben is proposing this.
+- **The 180-degree rule and eyeline match.** Recorded as not checkable rather than undecided: both need character world positions, which item 34 deliberately excludes by keeping posing in prose.
