@@ -1635,6 +1635,24 @@ Shape: every camera is checked against the set deterministically, then a targete
 
 **Attempt 3 guardrails.** Rewriting the description means panel content now derives from a framing problem rather than the story. The new description must therefore re-pass the gates the original passed, including the roster and prose-versus-roster match from §20, and the repair call receives the scene narrative plus adjacent panels. Without both, the repaired panel drifts from the story and breaks batch coherence at exactly the seam §20 exists to protect.
 
+**`must_see` is part of the camera record** (Ben, Dec 18, approved). A list of set primitive ids the shot is required to contain, authored by the producer alongside the camera. Without it the visibility check is toothless: the set *is* the environment, so almost any camera inside it sees "the environment". With it, the producer declares framing intent in terms the geometry can be tested against, and a diagnosis can name the subject rather than gesture at it: *"must_see `street_level` is in frame but fully hidden behind `host_building`."*
+
+**Only firm constraints are validated** (Ben, Dec 18). Focal length, camera distance and camera position are NOT constrained: virtually any FOV and any angle is a valid graphic-novel panel, so the producer is free and validation rejects only what is objectively broken.
+
+| Firm fault | Why it is firm |
+|---|---|
+| Camera inside a solid | the view originates inside a wall |
+| Camera below the ground plane | the view originates underground |
+| `look_at` coincides with the camera | there is no view direction |
+| `must_see` names an id absent from the set | class A: the subject does not exist |
+| a `must_see` subject contributes zero pixels | the required subject is not in the picture |
+
+Deliberately NOT faults: an FOV outside any range, a camera outside the set bounds (legitimate for wide and establishing shots), and any pitch, including vertical.
+
+**Vertical is legal, so the renderer carries an explicit roll.** The camera record already had a roll field; the prototype ignored it and derived orientation from a fixed world-up, which made any view within about 8 degrees of vertical ill-conditioned and left the horizon arbitrary. The renderer now falls back to a -Z reference axis near vertical and applies roll about the view axis. Every pitch renders, and roll visibly changes the frame.
+
+**Visibility is a presence test, not a coverage threshold.** A required subject contributing any pixels passes, because how prominent a subject should be in the frame is an artistic judgement, not a fault. If a minimum prominence is ever wanted it is a project-level config, never a constant baked into the validator.
+
 **Exhaustion is a hard fail** (Ben, Dec 18). If a scene uses a set, every panel must carry valid blocking. There is no degrade-to-no-blockout path: a panel that cannot be given a valid camera fails the scene rather than silently proceeding unblocked.
 
 ### Not yet decided
