@@ -1609,6 +1609,8 @@ A per-panel camera record authored by the producer: position, look-at target, fi
 ### Rendering, provenance and regeneration
 
 - **Blockouts render at parse time**, deterministically, with the path snapshotted into the PanelSpec. Parse time keeps it inspectable and reproducible and makes the PanelSpec self-contained.
+- **A render failure is a hard fail, never a retry** (Ben, Dec 18). Determinism makes this the correct policy rather than merely the cautious one: re-rendering identical input cannot produce a different result, so a retry is guaranteed pointless. A failure is a property of the input or the installation, never a flake. Parse fails immediately and tells the user what to correct.
+- **The failure message must name which of the two causes it is**, because the user's next action differs completely. *Systemic*: missing dependency, unwritable output directory, disk full. Every render fails and the fix is the environment. *Input*: degenerate geometry (a zero-size box, a NaN coordinate), a camera inside a solid, or a degenerate camera orientation. Only that set or that panel fails and the fix is the asset. A generic "render failed" is not acceptable.
 - **`regenerate <panel_id> --blocking "<prose instruction>"`** adjusts the camera manually through prose, for example `--blocking "position the camera higher, looking down"`. The blockout is re-rendered from the adjusted camera record.
 - **Both the original camera data and the override are preserved in provenance**, so the adjustment is reviewable and the pre-override state is recoverable.
 
