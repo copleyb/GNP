@@ -1601,7 +1601,7 @@ A separate command that builds the set from reference materials **before** scene
 
 1 and 2: elevated external views from two opposite corners of `frame.bounds`.
 3: bird's eye, above the centroid of `frame.bounds`, framed to fit.
-4: ground level at eye height, looking down the set's `main_axis`.
+4: ground level at eye height, looking along the set's `main_axis` from its `origin`. The camera's y is set to the acceptance eye height of 1.6 m, so a set can declare its axis on the floor plane without having to embed a camera height in the field.
 
 Cameras 1 to 3 are hard-set and derived from `frame.bounds`, so they are identical for any set and need no authoring. Camera 4 is placed from `main_axis`, which the building model designates. That is view 4's whole purpose: the human looks down the main axis to confirm the model found the set's real circulation axis, the one property of the geometry that cannot be derived from the bounds.
 **Automatic rejection.** build_set runs every deterministic check that needs no camera, and hard-fails before writing anything:
@@ -1610,7 +1610,7 @@ Cameras 1 to 3 are hard-set and derived from `frame.bounds`, so they are identic
 - at least one primitive;
 - unique non-empty ids, a valid `class` from the enum, a valid `kind`, finite coordinates, strictly positive size on all three axes;
 - `frame.bounds` contains every primitive's AABB;
-- `main_axis` present, two distinct points, both inside the bounds;
+- `main_axis` present, `origin` inside the bounds, `direction` a unit vector (length 1 within tolerance) that is not vertical;
 - geometry only, so no camera or appearance fields;
 - no buried primitives: a primitive whose AABB lies wholly inside another's can never be rendered from any camera, so it is rejected rather than silently shipped. Six buried elements, four fire escapes inside facades and two pillars inside buildings, is how this was found.
 
@@ -1682,8 +1682,8 @@ frame:                       # the world space every camera record is expressed 
     max: [21, 24.5, 30]
 
 main_axis:                   # LLM-designated circulation axis; places acceptance view 4
-  from: [-1.5, 0, 22]
-  to: [1.0, 0, -46]
+  origin: [-1.5, 0, 22]      # any point on the axis; must lie inside frame.bounds
+  direction: [0.05, 0, -1]   # unit vector along the axis; carries no length
 
 primitives:
   - id: street_level         # unique within the set; must_see names these
@@ -1705,7 +1705,7 @@ primitives:
 - **Geometry only.** No camera data, no character proxies, no appearance or material data. Appearance stays in the reference images and the environment YAML, so a set never becomes a second, competing description of the look.
 - **Cuboids only in v1** (Ben, Dec 18). `kind` is the extension point: a new kind is a `schema_version` bump, not a redesign. Cylinder is the obvious first addition, since a water tower rendered as a box is visibly wrong.
 - **No scene-level additions in v1** (Ben, Dec 18). One set per environment, used as-is by every scene in that location. Per-scene geometry layered on top of the environment set is deferred.
-- **`main_axis` is LLM-designated and required** (Ben, Dec 18). Two points defining the set main circulation axis. It exists so a human can look down it in acceptance view 4 and confirm the model found the real axis. No panel camera uses it; panel cameras are authored independently.
+- **`main_axis` is LLM-designated and required** (Ben, Dec 18). A point on the set main circulation axis plus a **unit direction vector**, not two points. A from/to pair smuggles a length into the field, so resizing a set would make the implied axis length wrong or inconsistent, whereas a point and a direction carry no scale and survive any set size unchanged. It exists so a human can look down it in acceptance view 4 and confirm the model found the real axis. No panel camera uses it; panel cameras are authored independently.
 
 ### Artifacts, naming, staleness
 
