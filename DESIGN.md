@@ -1524,10 +1524,92 @@ Each block is labelled `REFERENCE MATERIAL, FOR CONTINUITY ONLY` with the source
 
 ### The spatial seam
 
-Item 31 builds only the *carrier* for spatial state: a per-panel deterministic layer of the same generic form as `environment_state`. Item 34 defines what travels through it. The layer renderer is shared, but no per-panel spatial field is added to the schema until item 34 specifies its contents, to avoid doing item 34 badly and in advance.
+Item 31 builds only the *carrier* for spatial state: a per-panel deterministic layer of the same generic form as `environment_state`. Item 34 defines what travels through it (now specified in §21). The layer renderer is shared, but no per-panel spatial field is added to the schema until item 34 specifies its contents, to avoid doing item 34 badly and in advance.
 
 ### Build order
 
 1. `environment_state`: field, stage-1 authoring, deterministic layer, SPG read-only context. Smallest slice, immediately testable, and the experiment that validates the two-tier thesis.
 2. Batch authorship per scene, 2 attempts, sibling-context regen, provenance additions.
 3. Cross-scene flags, which ride with the batch.
+
+---
+
+## 21. Spatial State Model — World Space (TODO item 34)
+
+**Status:** design locked December 2026, implementation pending.
+
+Item 31 owns *transmission*; this section owns the *data model*: what spatial state we represent, in what form, and where it lives.
+
+### The finding that drives it
+
+Spatial state has no structured carrier today. `panelContent` is exactly `{description, environment, characters, shot_type, mood}`; the compiler has no spatial layer; producer Rules 5 and 6 specify *framing* space (left/centre/right, foreground/background, stance, gaze), never *world* space; the WHERE-WE-LEFT-OFF handoff carries costumes and props but never position; reference images carry appearance, not geometry.
+
+Spatial continuity is therefore not leaking from a mechanism. It is absent as a mechanism. Evidence: s707 rendered the environment faithfully while landmarks drifted in orientation and nobody held a position; s702 has Hood entering the alley behind Alyssa and appearing in front of her two panels later.
+
+### The approach: a 3D set and a virtual camera
+
+During scene production the app builds a 3D representation of the environment (the **set**). For each panel, a virtual camera is positioned in that set and a flat-shaded 2D render (the **blockout**) is produced. The image model receives the blockout as a reference image alongside the environment reference, and draws the panel from it.
+
+This is the previz workflow used in film and animation, and the direct research precedent is SceneCraft (ICML 2024), where an LLM agent writes Blender code to build a scene and then renders it. The difference that matters here: **the blockout is a reference, never the finished art.** gpt-image-2 accepts no camera, no geometry and no focal parameters, so the camera can only be communicated as pixels, which is precisely what a blockout is.
+
+### Renderer: no Blender, no graphics API
+
+The set is cuboids (ground, walls, buildings, openings, props), so a full 3D application is unnecessary weight. The renderer is a **pure-Python/numpy pinhole rasterizer**: project vertices through a camera matrix, flat-shade by face normal, resolve with a z-buffer, write PNG with Pillow.
+
+- No Blender, no OpenGL/Vulkan/DirectX context, no subprocess, no install step, no version drift. `numpy` and `Pillow` are already requirements.
+- Deterministic and unit-testable like any other module; a few hundred boxes at 1024² renders in roughly a second.
+- A GL or D3D context is the painful part on Windows headless, which is why real-time APIs were rejected despite being the obvious-seeming choice.
+
+**Blockout appearance is deliberately schematic.** Flat colour per surface class (ground, wall, building, opening, prop) rather than uniform grey, per-face normal shading so depth reads, no textures, no outlines, no anti-aliasing. Distinct hues read as a diagram; grey boxes read as art with a bad style and get copied into the output.
+
+### Geometry is environment-only
+
+No character proxies in the set. Posing stays in prose, delegated to the image model, which already produces good results for stance and motion. The set constrains environment geometry and camera, nothing else.
+
+Consequence, accepted deliberately: character position *relative to other characters and the camera* is the half of spatial continuity this does not solve, and it is exactly the category s707 shows drifting. A capsule is only another cuboid, so proxies remain a cheap additive extension if sequence coherence disappoints.
+
+**Depth of field stays in prose.** A flat-shaded blockout carries no focal blur. Perspective depth (foreground/midground/background layering, foreshortening) comes from the camera; DOF is a stylistic overlay and prompting handles it well.
+
+### Set ownership and optionality
+
+- **One set per environment**, reused across every scene in that location. An alley must not be a different alley next scene.
+- **The feature is fully optional per environment.** The software looks for a set in the environment folder; if present it is used, if absent the pipeline behaves exactly as it does today.
+- The seam must be designed as **optional layer injection, not a branch**. Every future spatial feature then works with and without a set at near-zero cost, which is the only thing that keeps the two-path tax small.
+- This optionality is the right call for a specific reason: set generation from references plus prose is the riskiest component in the feature. Optional means a bad set is a deleted file, not a broken pipeline, and it enables a clean A/B (the method that proved `environment_state` in s708/s709).
+
+### build_set
+
+A separate command that builds the set from reference materials **before** scenes are produced, so sets are authored once and reused. The user's input surface is unchanged: reference images plus a textual description, nothing more. The set is generated by an automated AI pipeline from those materials; there is no user-facing 3D editing, and the app UX stays "supply references and synopsis, receive production-ready panel art."
+
+### Artifacts, naming, staleness
+
+- **`set`** = the environment-level geometry artifact. **`blockout`** = the per-panel rendered view. Two different things; they must not share a word in code or conversation.
+- Sets live **in the environment folder alongside the reference materials** and are treated like any other reference asset. They are **git-tracked**: small YAML, diffable, and they are a consistency contract rather than a throwaway.
+- Sets are a deliberate **exception to output expendability**. Everything in `output/` can be deleted and regenerated; a set cannot, because it is expensive to rebuild and reused across scenes.
+- **Blockout images live in `output/`** under a panel-specific naming convention and are captured in provenance. They are safe to treat as expendable because a blockout is a pure function of the set plus the camera record.
+- **Staleness.** A set records the source hashes (reference images plus description) it was built from, reusing the `assets_manifest.yaml` SHA-256 pattern, and is registered in the manifest so `sync_assets check` catches drift before a production run. A stale set **fails fast** at load, consistent with §19's no-bypass-flag decision. Silently applying geometry of a building that no longer looks like that is the failure mode being prevented.
+- **The environment YAML stays pure source.** Set discovery is by presence at the fixed filename `<id>.set.yaml`; no pointer is written back into the hand-authored environment file, because that would mutate user input with generated data and duplicate a fact the filesystem already states.
+
+### Camera data
+
+A per-panel camera record authored by the producer: position, look-at target, field of view, roll. This is the heart of the model.
+
+- **Camera data exists independently of the set.** The producer emits it for every panel whether or not a set exists, so camera authoring is testable on its own and there is no partial state where a set exists but some panels have no camera.
+- **Set presence gates the blockout render, not the camera data.** With a set, the camera drives a render. Without one, the same record can still reach the prompt as text.
+- Perspective control is a strict improvement over prompting: a wide lens from floor level and a long lens from across the street are one number apart, and the blockout makes the difference visible before a generation is spent. "Low angle wide shot" in prose is exactly the phrase that drifts.
+
+### Prompt integration
+
+- The blockout takes **its own guaranteed reference slot per panel**, so a panel carries the environment reference, the blockout, and character references. A fixed slot stops the allocator quietly dropping it.
+- A **deterministic text layer states the camera in words as well as pixels**. Text and image reinforce each other; the layer guarantees the fact and the blockout shows it.
+- Layer 8 must describe the two references distinctly and explicitly, since gpt-image-2 infers nothing: image 1 is the finished art for this location, image 2 is a crude blockout of this specific view to be used for layout and camera only, never for appearance. Blur that distinction and grey boxes end up in the final art.
+
+### Rendering, provenance and regeneration
+
+- **Blockouts render at parse time**, deterministically, with the path snapshotted into the PanelSpec. Parse time keeps it inspectable and reproducible and makes the PanelSpec self-contained.
+- **`regenerate <panel_id> --blocking "<prose instruction>"`** adjusts the camera manually through prose, for example `--blocking "position the camera higher, looking down"`. The blockout is re-rendered from the adjusted camera record.
+- **Both the original camera data and the override are preserved in provenance**, so the adjustment is reviewable and the pre-override state is recoverable.
+
+### Not yet decided
+
+Deliberately left open, to be settled at implementation: scene-level additions on top of an environment set; units and coordinate convention; the primitive vocabulary beyond cuboids; per-panel blockout resolution; and how strict the 180-degree / screen-direction check is (hard gate versus warning).
