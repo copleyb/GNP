@@ -1614,6 +1614,29 @@ A per-panel camera record authored by the producer: position, look-at target, fi
 - **`regenerate <panel_id> --blocking "<prose instruction>"`** adjusts the camera manually through prose, for example `--blocking "position the camera higher, looking down"`. The blockout is re-rendered from the adjusted camera record.
 - **Both the original camera data and the override are preserved in provenance**, so the adjustment is reviewable and the pre-override state is recoverable.
 
+### Camera validation and repair loop
+
+Runs at the **end of scene production, before the atomic scene commit** (Ben, Dec 18), so the committed file is already valid and the parse gate remains the thing that decides commit or abort. Camera data itself is authored by the existing per-element sequential stage 2, not by a new per-scene batch call.
+
+Shape: every camera is checked against the set deterministically, then a targeted LLM call repairs each broken panel individually, writing new camera data into the scene file without touching any other panel's data.
+
+**Faults are classified by their nature, not by counting how many panels share them** (Ben, Dec 18). Counting is the wrong test: the nature of a fault already says whether a repair is worth attempting.
+
+| Class | Meaning | Action |
+|---|---|---|
+| **A** | Unfixable by camera. The subject is absent from the set, the set is degenerate, or the subject cannot be viewed from any position. | Abort. No camera can help; the asset or the panel is wrong. |
+| **B** | Fixable by camera. A satisfying camera exists and this one is not it. | Repair. Local authoring error. |
+| **C** | Configuration. The set or project config contradicts itself, so every panel in the scene would fail identically. | Abort, naming the contradiction. |
+
+**Escalation ladder** per broken panel:
+1. A **minimal edit against a specific diagnosis** (Ben's choice, option b). Not "adjust one parameter": the model cannot know which parameter is wrong unless the check says so, which makes the diagnosis's specificity a hard requirement rather than a nicety.
+2. An **all-new camera** for the existing panel description.
+3. A **new panel description with a corresponding new camera**.
+
+**Attempt 3 guardrails.** Rewriting the description means panel content now derives from a framing problem rather than the story. The new description must therefore re-pass the gates the original passed, including the roster and prose-versus-roster match from §20, and the repair call receives the scene narrative plus adjacent panels. Without both, the repaired panel drifts from the story and breaks batch coherence at exactly the seam §20 exists to protect.
+
+**Exhaustion is a hard fail** (Ben, Dec 18). If a scene uses a set, every panel must carry valid blocking. There is no degrade-to-no-blockout path: a panel that cannot be given a valid camera fails the scene rather than silently proceeding unblocked.
+
 ### Not yet decided
 
 Deliberately left open, to be settled at implementation: scene-level additions on top of an environment set; units and coordinate convention; the primitive vocabulary beyond cuboids; per-panel blockout resolution; and how strict the 180-degree / screen-direction check is (hard gate versus warning).
