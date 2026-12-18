@@ -1583,6 +1583,7 @@ Consequence, accepted deliberately: character position *relative to other charac
 
 - **One set per environment**, reused across every scene in that location. An alley must not be a different alley next scene.
 - **The feature is fully optional per environment.** The software looks for a set in the environment folder; if present it is used, if absent the pipeline behaves exactly as it does today.
+- **Nothing downstream ever rebuilds a set** (Ben, Dec 18). `build_set` and `rebuild_set` are the only writers. The producer, the camera repair loop, the orchestrator and validation all treat a set as immutable input. A camera that cannot be placed is a class A abort, never a reason to reshape the geometry, and rebuilding a set because a panel is inconvenient is out of scope. This is what keeps a set a stable consistency contract instead of something shifting underneath panels already produced.
 - The seam must be designed as **optional layer injection, not a branch**. Every future spatial feature then works with and without a set at near-zero cost, which is the only thing that keeps the two-path tax small.
 - This optionality is the right call for a specific reason: set generation from references plus prose is the riskiest component in the feature. Optional means a bad set is a deleted file, not a broken pipeline, and it enables a clean A/B (the method that proved `environment_state` in s708/s709).
 
@@ -1682,7 +1683,7 @@ primitives:
 - Sets live **in the environment folder alongside the reference materials** and are treated like any other reference asset. They are **git-tracked**: small YAML, diffable, and they are a consistency contract rather than a throwaway.
 - Sets are a deliberate **exception to output expendability**. Everything in `output/` can be deleted and regenerated; a set cannot, because it is expensive to rebuild and reused across scenes.
 - **Blockout images live in `output/`** under a panel-specific naming convention and are captured in provenance. They are safe to treat as expendable because a blockout is a pure function of the set plus the camera record.
-- **Staleness.** A set records the source hashes (reference images plus description) it was built from, reusing the `assets_manifest.yaml` SHA-256 pattern, and is registered in the manifest so `sync_assets check` catches drift before a production run. A stale set **fails fast** at load, consistent with §19's no-bypass-flag decision. Silently applying geometry of a building that no longer looks like that is the failure mode being prevented.
+- **Staleness.** A set records the source hashes (reference images plus description) it was built from, reusing the `assets_manifest.yaml` SHA-256 pattern, Staleness is checked **at load, outside the manifest** (Ben, Dec 18), because `assets_manifest.schema.json` is explicitly a manifest of PNG reference files whose `kind` enum allows only character or environment, so a YAML set cannot be registered in it without redesigning that schema. Manifest registration is deferred. A stale set **fails fast** at load, consistent with §19's no-bypass-flag decision. Silently applying geometry of a building that no longer looks like that is the failure mode being prevented.
 - **The environment YAML stays pure source.** Set discovery is by presence at the fixed filename `<id>.set.yaml`; no pointer is written back into the hand-authored environment file, because that would mutate user input with generated data and duplicate a fact the filesystem already states.
 
 ### Camera data
@@ -1698,6 +1699,7 @@ A per-panel camera record authored by the producer: position, look-at target, fi
 ### Prompt integration
 
 - The blockout takes **its own guaranteed reference slot per panel**, so a panel carries the environment reference, the blockout, and character references. A fixed slot stops the allocator quietly dropping it.
+- **Allocation order** (Ben, Dec 18): the blockout slot is reserved first, then one guaranteed slot per character, then one for the environment, and only the remainder is distributed as §9 already does. Reserving it first is what makes the guarantee real, since `allocate_reference_budget` computes `char_count * 1 + env_min` before distributing, so a blockout added afterwards would be the first thing dropped on a crowded panel. When the environment has no set, no slot is reserved and allocation is unchanged.
 - The **camera text layer sits at 2b**, a deterministic sub-layer immediately after layer 2 (Shot/Mood), and the Scene Prompt Generator receives it **read-only**, the same treatment `environment_state` gets. Framing belongs with shot language, and the rewriter has repeatedly demonstrated it drops what it cannot see. Its content is the camera record in words: camera height and position, look direction, field of view, roll, and `must_see` stated as what must appear in frame. The night and sunny prompts validated in the December prototype are its working template: a CAMERA paragraph followed by a WHAT MUST BE IN FRAME paragraph, in prose rather than numbers.
 - Layer 8 must describe the two references distinctly and explicitly, since gpt-image-2 infers nothing: image 1 is the finished art for this location, image 2 is a crude blockout of this specific view to be used for layout and camera only, never for appearance. Blur that distinction and grey boxes end up in the final art.
 
@@ -1709,6 +1711,14 @@ A per-panel camera record authored by the producer: position, look-at target, fi
 - **The failure message must name which of the two causes it is**, because the user's next action differs completely. *Systemic*: missing dependency, unwritable output directory, disk full. Every render fails and the fix is the environment. *Input*: degenerate geometry (a zero-size box, a NaN coordinate), a camera inside a solid, or a degenerate camera orientation. Only that set or that panel fails and the fix is the asset. A generic "render failed" is not acceptable.
 - **`regenerate <panel_id> --blocking "<prose instruction>"`** adjusts the camera manually through prose, for example `--blocking "position the camera higher, looking down"`. The blockout is re-rendered from the adjusted camera record.
 - **Both the original camera data and the override are preserved in provenance**, so the adjustment is reviewable and the pre-override state is recoverable.
+
+### Schema and provenance additions
+
+Both existing records gain fields, additively (Ben, Dec 18):
+
+- **PanelSpec** gains the `camera` record (position, look_at, fov, roll, must_see) and the blockout path, both snapshotted at parse time, so the PanelSpec stays self-contained and a blockout remains reproducible from the record alone.
+- **The Generation Record** gains the camera actually used, the blockout path and its hash, the `must_see` list, the repair attempt count, and any `--blocking` override recorded alongside the original camera.
+- Additive only: no existing field changes meaning, so an older PanelSpec or Generation Record stays valid and §19 load validation needs no migration.
 
 ### Camera validation and repair loop
 
