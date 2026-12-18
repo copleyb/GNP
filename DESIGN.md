@@ -1629,6 +1629,36 @@ They live in the source tree but are unmanaged and expendable: nothing depends o
 
 **Known limitation.** "Nothing terminates inside the frame" stays an authoring requirement rather than an automated check, because whether a set's far end is visible in a given view is a judgement about composition. The four renders are where it gets caught.
 
+### build_set internals: how the geometry is generated
+
+Two model calls, neither of which writes the file. The pipeline assembles the set from what they return.
+
+**Stage A, the viewer.** One vision call per reference PNG, structured output, GPT-4o class, the same pattern item 33 established for reading reference art into schema-valid data. It reports a **spatial observation only**: for each mass, a name, a size class, its position across the set, its depth order relative to the others, whether it runs parallel to the view axis, perpendicular, or genuinely rotated, and what occludes or abuts it. Lighting, weather, colour, time of day, mood and style are explicitly out of scope, because geometry is invariant to all of them. That invariance is not a theory: the same blockout served a night panel and a midday panel across the December runs.
+
+The observation must be **structured fields, not prose**. This is the load-bearing decision. The prototype failed precisely because prose was the only carrier, and a sentence describing a diagonal track became a 22 degree world-space rotation.
+
+**Stage B, the reconciliation.** One call receiving the environment YAML's `description`, every observation, the locked coordinate convention (metres, Y-up, right-handed, +Z toward the viewer), the strict set schema and the rejection rules. It resolves disagreement between prose and pixels and emits the set YAML.
+
+The division of labour is why both inputs are needed. An observation can give structure, arrangement and relative depth, but it cannot give scale: one image cannot say how deep an alley is. The description supplies extent; the viewer supplies arrangement.
+
+**Four authoring constraints, each learned from a real prototype failure:**
+
+1. A corridor is walled on **both sides along its entire length**. The first failure was a right-hand side that stopped at z +2, leaving the alley open.
+2. A feature that appears diagonal in the reference is **parallel to the view axis**, the diagonal coming from perspective. The prototype rotated the track 22 degrees on that misreading. Diagonal means perspective until proven otherwise.
+3. **Extent is generous. Nothing terminates inside the frame.** This was the track and fire-escape termination fault.
+4. **Enumerate every prominent mass, including ones outside the main composition.** In run 3 the blockout had no water tower, the reference art had one, and the model put one in anyway. An omitted mass does not vanish from the art; it reappears inconsistently, at a different size and place per panel. A crude approximation is better than omission.
+**Stage C, the bounded repair loop.** Run the locked deterministic checks. On failure, feed the specific fault back to Stage B and retry, three attempts, then hard fail. This stays consistent with manual acceptance because it handles only objectively broken geometry; resemblance to the reference and correctness of the main axis remain human judgements.
+
+**Stage D, write and render.** Write the set, then the four acceptance views.
+
+**Why this is expected to work where the prototype did not.** The prototype had no viewer call and no structure: a prose description went straight to a human author. Both failures came from that gap. Stage A forces the observation into fields, Stage B sees the description and the fields together, and Stage C catches what still slips through.
+
+**Risk, stated plainly.** Stage A's schema is the real risk, not Stage B. If the viewer reports in prose rather than structured extents, Stage B inherits the prototype's failure mode exactly. Stage A is therefore built and tested first, against alley_rooftop, where the correct answer is already known.
+
+**Provenance.** The set's `source` block records the model, the attempt count and any rebuild feedback. The observations stay out of the set file, which is git-tracked and must remain small and diffable.
+
+**Known limitation, restated.** 2D reference art underdetermines depth, so a set is plausible rather than measured. That is sufficient, because a set's job is spatial consistency across panels, not survey accuracy.
+
 ### The set file
 
 One YAML file per environment, `<id>.set.yaml`, in the environment folder. Strict schema, validated at load, geometry only.
