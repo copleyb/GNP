@@ -23,7 +23,7 @@ costumes:
 # identity is costume-agnostic — describes the person, not the outfit.
 # The Parser composes the full identity string at parse time by appending the costume description.
 prompt_tokens:
-  identity: "The Enforcer, the basic infantry/general purpose unit of the Robot Army. An unimaginative, grunt melee soldier."
+  identity: "The Enforcer, the basic infantry/general purpose unit of the Robot Army. An unimaginative, grunt melee soldier. Its head is dominated by two large, glowing blue eyes formed as bright 'X' shapes; they are always lit and always clearly visible. A weathered Robot Army emblem is fixed to its chest: a stylized human skull set inside a gear ring, glowing purple-pink, painted on chipped and scratched metal."
   exclusions:
     - "no empathy or feeling"
 
