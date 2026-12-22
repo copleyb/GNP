@@ -1,96 +1,135 @@
 scene_id: s705
 title: The Brawl
-narrative: The intense brawl between Hood and The Enforcer unfolds in a series of
-  rapid exchanges and strategic maneuvers. They engage in a vicious melee, each demonstrating
-  impressive skill and endurance as they exchange powerful blows. Hood manages to
-  dodge and counterattack with agility, though not without sustaining some injuries
-  and tears to his clothing. The Enforcer, a formidable opponent, dishes out punishing
-  strikes, leaving his own armor slightly battered. As the fight progresses, both
-  combatants are visibly worn down, and just as Hood spots an opening to escape, he
-  prepares to make his move. However, his path is suddenly blocked by The Brute, a
-  menacing figure who appears just as Hood attempts to flee the violence.
+narrative: In the dimly lit alleyway, Hood and The Enforcer engage in a fierce melee
+  brawl, their fists and bodies colliding with brutal intensity. The battle is a flurry
+  of wide-angle dynamic attacks and swift counterattacks as both fighters sustain
+  injuries, evident in the rips and stains on their clothing. The Enforcer, towering
+  and relentless, lands a devastating blow, but Hood quickly retaliates, his agility
+  offering brief moments of advantage. With growing desperation, Hood spots a narrow
+  window to escape the fray, but just as he makes his move, The Brute steps into view,
+  blocking his path and sealing his fate.
 elements:
 - layout: l_cinematic_8
 panels:
   s705_l01_st01_pn01:
-    description: In the shadowy city exterior, Hood and The Enforcer stand facing
-      each other amidst the reflections on the damp asphalt. Hood is poised, his hood
-      pulled tight, dark gloves ready in front of him. The Enforcer, gleaming slightly
-      under the sparse neon signage, raises his fists, blue eyes focused intently
-      on his opponent.
+    description: In a narrow, dimly lit alleyway, Hood stands on the left with his
+      fists raised, weight balanced on his back foot, ready to strike. Opposite him,
+      on the right, is The Enforcer, towering and unmoving, covered in rugged metal
+      armor. Their clothes and armor show visible scratches and tears. They are positioned
+      slightly crouched, preparing to engage. The ground is littered with broken glass
+      reflecting faint neon light from above, adding a gritty atmosphere.
+    environment_condition: scattered broken glass
     characters:
     - id: hood
+      condition: clothing scratched and torn
     - id: enforcer
+      condition: armored surface scratched
     environment: city_exterior
     shot_type: wide
     mood: tense
   s705_l01_st01_pn02:
-    description: A medium shot catches Hood ducking under a wild swing from The Enforcer.
-      Hood's dark hoodie is still pristine as he moves swiftly, his body crouched
-      low to avoid the powerful strike aimed at him.
+    description: Hood darts forward, his hooded form a blur of speed. He aims a punch
+      at The Enforcer. The Enforcer stands firm in the center, raising an armored
+      forearm to block the attack. The alley walls are marked with dirt and urban
+      grime, and the shadows make the scene appear almost black and white, with stark
+      contrasts.
+    environment_condition: scattered broken glass
     characters:
     - id: hood
+      condition: clothing scratched and torn
     - id: enforcer
+      condition: armored surface scratched
     environment: city_exterior
     shot_type: medium
     mood: dynamic
   s705_l01_st02_pn01:
-    description: Close-up of Hood's fist connecting with The Enforcer's metallic jaw,
-      causing a visible impact. The Enforcer's head tilts back slightly, the blue
-      glow in his eyes momentarily flickering, capturing the brief moment of recoil.
+    description: A close-up of Hood's fist making contact with The Enforcer's forearm,
+      a metallic clang echoing in the dark space, sending faint sparks flying. Hood's
+      fingers are wrapped in dark fingerless gloves, while The Enforcer's metal arm
+      bears a fresh scratch from the impact. The light creates stark highlights on
+      the metal and the gloves.
+    environment_condition: scattered broken glass
     characters:
     - id: hood
+      condition: clothing scratched and torn
     - id: enforcer
+      condition: armored surface scratched
     environment: city_exterior
     shot_type: close_up
-    mood: intense
+    mood: explosive
   s705_l01_st02_pn02:
-    description: The Enforcer counters with a forceful kick that catches Hood off
-      guard. Hood is thrown backwards, his jacket tearing at the sleeve as he stumbles,
-      struggling to regain his balance.
+    description: The Enforcer counters with a swift, powerful uppercut, catching Hood
+      off balance and sending him backward. Hood, with his slender form now airborne
+      to the right, is visibly straining to maintain his balance. The Enforcer stands
+      grounded in the left foreground, his eyes glowing blue under the shadowed alley.
+    environment_condition: scattered broken glass
     characters:
     - id: hood
+      condition: clothing scratched and torn
     - id: enforcer
-    environment: city_exterior
-    shot_type: medium
-    mood: action-packed
-  s705_l01_st02_pn03:
-    description: Hood, now steady, retaliates with a swift kick to The Enforcer's
-      midsection. The impact is marked by a dent appearing on The Enforcer's armor,
-      captured in a close-up, emphasizing the power behind Hood's attack.
-    characters:
-    - id: hood
-    - id: enforcer
-    environment: city_exterior
-    shot_type: close_up
-    mood: dramatic
-  s705_l01_st02_pn04:
-    description: Wide shot showing both fighters worn down, their energy and diligence
-      evident as they circle each other. Hood's jacket bears the mark of ongoing battle,
-      while The Enforcer's armor is visibly battered.
-    characters:
-    - id: hood
-    - id: enforcer
+      condition: armored surface scratched
     environment: city_exterior
     shot_type: wide
-    mood: gritty
-  s705_l01_st03_pn01:
-    description: An extreme close-up captures Hood's face in shadow, his hood obscuring
-      most of his features, determined eyes fixed intensely on the path ahead as he
-      spots an opening to flee the fight.
+    mood: intense
+  s705_l01_st02_pn03:
+    description: Both combatants pause momentarily in the middle of their struggle,
+      panting heavily. Hood leans forward, arms slightly apart, tense, while The Enforcer's
+      solid stance remains unchanged. Each fighter's clothing displays noticeable
+      rips, and the tension is amplified by the bright contrast between shadows and
+      light.
+    environment_condition: scattered broken glass
     characters:
     - id: hood
+      condition: clothing ripped and torn
+    - id: enforcer
+      condition: armored surface ripped
     environment: city_exterior
-    shot_type: extreme_close_up
-    mood: focused
-  s705_l01_st03_pn02:
-    description: The Brute stands imposingly in the foreground, blocking Hood's path.
-      His metallic body emanates menace under the sparse lighting, leaving no room
-      for escape. Hood hesitates in the background, realizing the predicament.
+    shot_type: medium
+    mood: strained
+  s705_l01_st02_pn04:
+    description: In a low-angle shot, Hood, on the left, throws a desperate kick at
+      The Enforcer's midsection. The Enforcer leans back slightly, arms raised as
+      he prepares to block. Hood's foot, clad in red/white sneakers, is poised to
+      strike. The alley's gritty surface adds a rough texture to the scene.
+    environment_condition: scattered broken glass
     characters:
     - id: hood
-    - id: brute
+      condition: clothing ripped and torn
+    - id: enforcer
+      condition: armored surface ripped
     environment: city_exterior
     shot_type: low_angle
-    mood: menacing
+    mood: frantic
+  s705_l01_st03_pn01:
+    description: Seizing an opening, Hood dashes towards the right, his body angled
+      forward for maximum speed, glancing back at The Enforcer over his shoulder.
+      The Enforcer is momentarily frozen, his glowing eyes tracking Hood's movement.
+      Splashes of light shimmer off debris, adding emphasis to the frantic energy.
+    environment_condition: scattered broken glass
+    characters:
+    - id: hood
+      condition: clothing ripped and torn
+    - id: enforcer
+      condition: armored surface ripped
+    environment: city_exterior
+    shot_type: wide
+    mood: desperate
+  s705_l01_st03_pn02:
+    description: Hood skids to a stop at the alley's dead end, confronted by The Brute.
+      The Brute stands firmly in the center, a massive and immovable force, his glowing
+      blue eyes staring down at Hood. Hood's back is slightly towards the viewer,
+      posture tense with a mix of fear and defiance.
+    environment_condition: scattered broken glass
+    characters:
+    - id: hood
+      condition: clothing ripped and torn
+    - id: brute
+    environment: city_exterior
+    shot_type: medium
+    mood: foreboding
 chapter_tag: c01
+environment_state:
+  time_of_day: night
+  sky: overcast
+  weather: dry
+  lighting: dim and directional with hard shadows
