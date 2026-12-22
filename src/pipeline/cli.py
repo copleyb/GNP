@@ -509,6 +509,29 @@ def _generate_scene_command(config: ProjectConfig, args: argparse.Namespace) -> 
     print(f"Generating {scope} ({total} panel{'s' if total != 1 else ''})...")
     print()
 
+    # Per-scene batch authorship (DESIGN.md §20): ONE call writes every panel's
+    # scene prompt, so the author can hold invariants steady and vary phrasing
+    # deliberately. Locked failure model: all-or-nothing per scene, 2 attempts.
+    # A single-panel request keeps the single-panel path.
+    batch = None
+    if total > 1:
+        from pipeline.batch_author import BatchAuthorError, BatchScenePromptAuthor
+
+        author = BatchScenePromptAuthor(config.scene_prompt.model)
+        print(f"Authoring {total} scene prompts in one batch...")
+        try:
+            batch = author.author([p.panel_spec for p in panels])
+        except BatchAuthorError as e:
+            print(f"\033[31mBatch authorship failed: {e}\033[0m")
+            print(
+                "Scene generation aborted (all-or-nothing per scene). "
+                "Re-run, or generate panels individually with --panel."
+            )
+            return 1
+        print(f"  Batch {batch.batch_id}: {len(batch.prompts)} prompts "
+              f"(attempt {batch.attempts})")
+        print()
+
     succeeded = 0
     failures: list[str] = []
     for panel in panels:
@@ -522,7 +545,13 @@ def _generate_scene_command(config: ProjectConfig, args: argparse.Namespace) -> 
 
         _progress_printer._t0 = time.time()
         gen_result = orch.generate_panel(
-            spec, surrounding_descriptions=surrounding, progress_callback=_progress_printer
+            spec,
+            surrounding_descriptions=surrounding,
+            progress_callback=_progress_printer,
+            preauthored_scene_prompt=(
+                batch.prompts.get(spec["panel_id"]) if batch else None
+            ),
+            batch_meta=(batch.meta_for(spec["panel_id"]) if batch else None),
         )
         _print_panel_result(gen_result)
         if gen_result.status == "success":

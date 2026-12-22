@@ -1434,7 +1434,7 @@ A freshly scaffolded project has an empty roster, which validates cleanly — em
 
 ## 20. Continuity Transmission Model (TODO item 31)
 
-**Status:** steps 1, 1b and 2 (`environment_state`, per-panel `condition`, per-panel `environment_condition`) IMPLEMENTED December 2026. Batch authorship and cross-scene flags remain design locked, implementation pending. Batch authorship, per-panel condition fields and cross-scene flags remain design locked, implementation pending. Item 34 (spatial state model) is a separate design session and is not covered here.
+**Status:** steps 1, 1b, 2 and 4 (`environment_state`, per-panel `condition`, per-panel `environment_condition`, per-scene batch authorship) IMPLEMENTED December 2026. Cross-scene flags remain design locked, implementation pending. Batch authorship, per-panel condition fields and cross-scene flags remain design locked, implementation pending. Item 34 (spatial state model) is a separate design session and is not covered here.
 
 ### The finding that drives the design
 
@@ -1512,6 +1512,12 @@ Replaces N cold-start per-panel SPG calls with one call per scene that authors e
 - **Failure: all-or-nothing per scene, 2 attempts total** (1 auto-retry) to start.
 - **Single-panel regeneration NEVER re-runs a batch.** It revises that panel's prompt using batch siblings as context only.
 - **Provenance:** additive `batch_id` + index inside the existing `scene_prompt` sub-record. Downstream 8-layer assembly is unchanged: one scene prompt per panel is still emitted.
+
+**Implemented** (`src/pipeline/batch_author.py`). `BatchScenePromptAuthor.author(panel_specs)` builds one system prompt (invariants held constant, variation required, absolute self-contained descriptions, no invented figures) and one user prompt carrying the scene's style, `environment_state`, and every panel in reading order with its shot, mood, environment, `environment_condition`, characters (identity plus `condition`) and description. It returns JSON `{"prompts": [...]}`, validated for exact length and non-blank entries; the LLM never sees panel keys, so code maps array position to panel IDs, the same discipline as the producer.
+
+`PromptCompiler.compile(..., preauthored_scene_prompt=..., batch_meta=...)` uses a supplied prompt verbatim for layer [5] and skips the single-panel generator. `GenerationRequest._batch_meta` carries `batch_id`, `batch_index`, `batch_size`, `batch_scope` and `batch_attempts` into the `scene_prompt` sub-record, and the record's `mode` becomes `batch`.
+
+`generate --scene` authors the batch once when two or more panels are requested, then compiles each panel against its prompt. A batch failure aborts the scene after 2 attempts rather than silently degrading to per-panel authorship, which would produce half-batch provenance. `--panel` keeps the single-panel path, as does all regeneration: a single-panel regen revises that panel's prompt with siblings as context and never re-runs a batch.
 
 ### Optional cross-scene context
 

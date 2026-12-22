@@ -72,6 +72,7 @@ class GenerationRequest:
     _scene_prompt: str = ""
     _reference_selections: list[ReferenceSelection] = field(default_factory=list)
     _context_profile: str = ""
+    _batch_meta: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Serialise for the Provenance Store (includes internal metadata)."""
@@ -101,6 +102,7 @@ class GenerationRequest:
                 for s in self._reference_selections
             ],
             "_context_profile": self._context_profile,
+            "_batch_meta": self._batch_meta,
         }
 
 
@@ -809,6 +811,8 @@ class PromptCompiler:
         call_llm: Any = None,
         preservation_context: dict[str, Any] | None = None,
         surgical_context: dict[str, Any] | None = None,
+        preauthored_scene_prompt: str | None = None,
+        batch_meta: dict[str, Any] | None = None,
     ) -> GenerationRequest:
         """
         Compile a PanelSpec into a GenerationRequest.
@@ -823,6 +827,11 @@ class PromptCompiler:
             preservation_context: If provided, scene prompt runs in
                 preservation mode (revise category). Must contain
                 'prior_prompt' (str) and 'change_summary' (dict).
+            preauthored_scene_prompt: Scene prompt produced by the per-scene batch
+                author (DESIGN.md §20). When given, layer [5] uses it verbatim and
+                the single-panel Scene Prompt Generator is not called.
+            batch_meta: Batch provenance for this panel (batch_id, batch_index,
+                batch_size, ...). Recorded in the scene_prompt sub-record.
             surgical_context: If provided, compile in surgical edit mode
                 (DESIGN.md §13). The previous attempt's output PNG becomes
                 the sole reference image; character/environment selection
@@ -847,14 +856,20 @@ class PromptCompiler:
         else:
             selections, selection_records = self._select_references(panel_spec)
 
-        # -- Layer [5]: Scene prompt (LLM call) --
-        scene_prompt = self.scene_prompt_generator.generate(
-            panel_spec=panel_spec,
-            surrounding_descriptions=surrounding_descriptions,
-            user_feedback=user_feedback,
-            call_llm=call_llm,
-            preservation_context=preservation_context,
-        )
+        # -- Layer [5]: Scene prompt --
+        # Per-scene batch authorship supplies this verbatim (DESIGN.md §20); the
+        # single-panel generator remains the path for cold-start singles and for
+        # regeneration, which must never re-run a batch.
+        if preauthored_scene_prompt is not None:
+            scene_prompt = preauthored_scene_prompt
+        else:
+            scene_prompt = self.scene_prompt_generator.generate(
+                panel_spec=panel_spec,
+                surrounding_descriptions=surrounding_descriptions,
+                user_feedback=user_feedback,
+                call_llm=call_llm,
+                preservation_context=preservation_context,
+            )
 
         # Update context store (no-op in v1)
         self.context_store.update_scene_context(panel_id, scene_prompt, {})
@@ -962,6 +977,7 @@ class PromptCompiler:
             compiler_version=self.config.compiler_version,
             _scene_prompt=scene_prompt,
             _reference_selections=selection_records,
+            _batch_meta=batch_meta,
             _context_profile=self.config.scene_prompt.context_profile,
         )
 

@@ -1,0 +1,146 @@
+"""
+Tests for per-scene batch authorship (DESIGN.md §20, item 31 step 4).
+
+One call authors every panel's scene prompt for a scene. Locked: all-or-nothing
+per scene, 2 attempts total, and single-panel regeneration never re-runs a batch.
+"""
+
+import copy
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+import pytest
+import yaml
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+
+from pipeline.batch_author import (
+    BatchAuthorError,
+    BatchScenePromptAuthor,
+)
+from pipeline.compiler import PromptCompiler
+from pipeline.config import load_config
+from pipeline.scene_parser import ScenePlanParser
+
+SYSTEM_ROOT = Path(__file__).parent.parent
+PROJECT_ROOT = SYSTEM_ROOT / "projects" / "iron-city"
+SCENE = PROJECT_ROOT / "scenes" / "c01_s707.yaml"
+
+
+def _specs():
+    import dataclasses
+    cfg = dataclasses.replace(
+        load_config(PROJECT_ROOT), output_dir=Path(tempfile.mkdtemp()) / "out"
+    )
+    path = Path(tempfile.mkdtemp()) / "scene.yaml"
+    path.write_text(SCENE.read_text())
+    result = ScenePlanParser(cfg).parse(path)
+    return [p.panel_spec for p in result.panels], cfg
+
+
+def _ok_call(n):
+    """Fake LLM returning n prompts."""
+    def call(model, system_prompt, user_prompt):
+        return {"prompts": [f"We see panel {i + 1}." for i in range(n)]}
+    return call
+
+
+class TestAuthor:
+
+    def test_one_prompt_per_panel_in_order(self):
+        specs, _ = _specs()
+        author = BatchScenePromptAuthor("gpt-4o-mini")
+        result = author.author(specs, call_llm=_ok_call(len(specs)))
+        assert list(result.prompts) == [s["panel_id"] for s in specs]
+        assert result.prompts[specs[0]["panel_id"]] == "We see panel 1."
+        assert result.attempts == 1
+
+    def test_short_array_retries_then_succeeds(self):
+        specs, _ = _specs()
+        calls = {"n": 0}
+
+        def flaky(model, system_prompt, user_prompt):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                return {"prompts": ["only one"]}          # wrong length
+            return {"prompts": [f"p{i}" for i in range(len(specs))]}
+
+        result = BatchScenePromptAuthor("m").author(specs, call_llm=flaky)
+        assert result.attempts == 2 and calls["n"] == 2
+
+    def test_two_attempts_total_then_raises(self):
+        specs, _ = _specs()
+        calls = {"n": 0}
+
+        def always_bad(model, system_prompt, user_prompt):
+            calls["n"] += 1
+            return {"prompts": []}
+
+        with pytest.raises(BatchAuthorError):
+            BatchScenePromptAuthor("m").author(specs, call_llm=always_bad)
+        assert calls["n"] == 2          # locked: 2 attempts total, not 3
+
+    def test_blank_prompt_is_rejected(self):
+        specs, _ = _specs()
+        def blank(model, system_prompt, user_prompt):
+            return {"prompts": ["ok"] + [""] * (len(specs) - 1)}
+        with pytest.raises(BatchAuthorError):
+            BatchScenePromptAuthor("m").author(specs, call_llm=blank)
+
+    def test_json_string_payload_accepted(self):
+        specs, _ = _specs()
+        import json
+        def as_string(model, system_prompt, user_prompt):
+            return json.dumps({"prompts": ["a"] * len(specs)})
+        result = BatchScenePromptAuthor("m").author(specs, call_llm=as_string)
+        assert len(result.prompts) == len(specs)
+
+    def test_prompt_carries_scene_invariants(self):
+        specs, _ = _specs()
+        seen = {}
+        def capture(model, system_prompt, user_prompt):
+            seen["system"] = system_prompt
+            seen["user"] = user_prompt
+            return {"prompts": ["a"] * len(specs)}
+        BatchScenePromptAuthor("m").author(specs, call_llm=capture)
+        assert "Hold the scene's invariants CONSTANT" in seen["system"]
+        assert "exactly one prompt per panel" in seen["system"].lower()
+        assert "Panels (" in seen["user"]
+
+    def test_meta_identifies_panel_position(self):
+        specs, _ = _specs()
+        result = BatchScenePromptAuthor("m").author(specs, call_llm=_ok_call(len(specs)))
+        meta = result.meta_for(specs[1]["panel_id"])
+        assert meta["batch_id"] == result.batch_id
+        assert meta["batch_index"] == 1
+        assert meta["batch_size"] == len(specs)
+        assert meta["batch_scope"] == "scene"
+
+
+class TestCompilerIntegration:
+
+    def test_preauthored_prompt_skips_the_generator(self):
+        specs, cfg = _specs()
+        compiler = PromptCompiler(cfg)
+
+        def explode(*a, **k):
+            raise AssertionError("single-panel generator must not be called")
+
+        compiler.scene_prompt_generator.generate = explode
+        req = compiler.compile(
+            specs[0],
+            preauthored_scene_prompt="We see the batch prompt.",
+            batch_meta={"batch_id": "b_1", "batch_index": 0, "batch_size": 3},
+        )
+        assert "We see the batch prompt." in req.prompt
+        assert req._batch_meta["batch_id"] == "b_1"
+
+    def test_without_preauthored_prompt_generator_still_runs(self):
+        specs, cfg = _specs()
+        compiler = PromptCompiler(cfg)
+        compiler.scene_prompt_generator.generate = lambda *a, **k: "We see the single prompt."
+        req = compiler.compile(specs[0])
+        assert "We see the single prompt." in req.prompt
+        assert req._batch_meta is None

@@ -106,6 +106,8 @@ class Orchestrator:
         attempt_number: int | None = None,
         call_llm: Any = None,
         progress_callback: Any = None,
+        preauthored_scene_prompt: str | None = None,
+        batch_meta: dict[str, Any] | None = None,
     ) -> PanelResult:
         """
         Generate a single panel from a PanelSpec.
@@ -116,6 +118,9 @@ class Orchestrator:
             user_feedback: Optional human override for regeneration.
             attempt_number: Override the attempt number (auto-detected if None).
             call_llm: Optional mock for the Scene Prompt Generator.
+            preauthored_scene_prompt: Scene prompt from the per-scene batch
+                author (DESIGN.md §20); skips the single-panel generator.
+            batch_meta: Batch provenance recorded in the scene_prompt sub-record.
 
         Returns:
             PanelResult with output path and metadata.
@@ -131,6 +136,8 @@ class Orchestrator:
                 surrounding_descriptions=surrounding_descriptions,
                 user_feedback=user_feedback,
                 call_llm=call_llm,
+                preauthored_scene_prompt=preauthored_scene_prompt,
+                batch_meta=batch_meta,
             )
         except ScenePromptError as e:
             logger.error("Scene prompt generation failed for %s: %s", panel_id, e)
@@ -996,6 +1003,12 @@ class Orchestrator:
                 "context_profile": gen_request._context_profile,
                 "output": gen_request._scene_prompt,
             }
+            # Batch authorship metadata (DESIGN.md §20)
+            batch_meta = getattr(gen_request, "_batch_meta", None)
+            if batch_meta:
+                sp_record.update(batch_meta)
+                if scene_prompt_mode is None:
+                    scene_prompt_mode = "batch"
             # Regeneration metadata
             if scene_prompt_mode is not None:
                 sp_record["mode"] = scene_prompt_mode
