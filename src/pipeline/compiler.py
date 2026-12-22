@@ -570,6 +570,21 @@ class PromptCompiler:
             return ""
         return "Environment state (constant for the whole scene): " + "; ".join(parts) + "."
 
+    def _layer_environment_condition(self, panel_spec: dict[str, Any]) -> str:
+        """
+        Layer [3c]: persistent changes to the environment in THIS panel.
+
+        Distinct from layer [3b]: environment_state is ambient and constant for the
+        whole scene (time, sky, weather, lighting); environment_condition is what
+        the story has physically done to the place — wreckage, debris, broken
+        glass. Deterministic, so the SPG cannot quietly repair the room between
+        panels. DESIGN.md §20.
+        """
+        condition = (panel_spec.get("environment_condition") or "").strip()
+        if not condition:
+            return ""
+        return f"Environment condition in this panel: {condition}."
+
     def _layer_characters(self, panel_spec: dict[str, Any]) -> str:
         """Layer [4]: Character identity tokens (in array order)."""
         chars = panel_spec.get("characters", [])
@@ -580,10 +595,16 @@ class PromptCompiler:
             tokens = char.get("prompt_tokens", {})
             identity = tokens.get("identity", "").strip()
             costume = char.get("costume", {}).get("default", "").strip()
+            condition = (char.get("condition") or "").strip()
+            piece = identity
             if costume:
-                parts.append(f"{identity}. Currently wearing: {costume}")
-            else:
-                parts.append(identity)
+                piece += f". Currently wearing: {costume}"
+            if condition:
+                # Deterministic carrier for state with a timeline (injuries, damage,
+                # wet clothing). Prose could be rephrased away by the SPG; this
+                # cannot. DESIGN.md §20.
+                piece += f". Current physical condition: {condition}"
+            parts.append(piece)
         return ". ".join(p for p in parts if p)
 
     def _layer_exclusions(self, panel_spec: dict[str, Any]) -> str:
@@ -864,6 +885,11 @@ class PromptCompiler:
         layer3b = self._layer_environment_state(panel_spec)
         if layer3b:
             layers.append(layer3b)
+
+        # [3c] Environment condition (per-panel damage/debris)
+        layer3c = self._layer_environment_condition(panel_spec)
+        if layer3c:
+            layers.append(layer3c)
 
         # [4] Characters
         layer4 = self._layer_characters(panel_spec)

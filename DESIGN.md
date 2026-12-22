@@ -1434,7 +1434,7 @@ A freshly scaffolded project has an empty roster, which validates cleanly — em
 
 ## 20. Continuity Transmission Model (TODO item 31)
 
-**Status:** step 1 (`environment_state`) IMPLEMENTED December 2026. Batch authorship, per-panel condition fields and cross-scene flags remain design locked, implementation pending. Item 34 (spatial state model) is a separate design session and is not covered here.
+**Status:** steps 1, 1b and 2 (`environment_state`, per-panel `condition`, per-panel `environment_condition`) IMPLEMENTED December 2026. Batch authorship and cross-scene flags remain design locked, implementation pending. Batch authorship, per-panel condition fields and cross-scene flags remain design locked, implementation pending. Item 34 (spatial state model) is a separate design session and is not covered here.
 
 ### The finding that drives the design
 
@@ -1491,7 +1491,11 @@ This section is believed to discharge item 30 (environment continuity), but **it
 Two new optional per-panel fields, both deterministic:
 
 - **`condition` on each character entry**, alongside `costume`: `{id: hood, costume: null, condition: "bruised left cheek"}`. Covers injuries, damage, dirt, wetness, exhaustion. This is state with a *timeline*: acquired in one panel, it must persist forward. Live specimen: s705 "damage continuity absent".
+
+  **Implemented.** Optional string in `scene_plan.schema.json`; producer stage-2 rule 12 instructs the model to record a concrete phrase and to *repeat it wherever it still applies*, never letting an injury silently heal. OpenAI strict mode requires every key, so the model emits `condition: null` for "looks normal" and `_normalize_panel_characters` drops it before validation, exactly like `costume`. The parser carries it onto the resolved character dict, and the compiler renders it **inside layer 4 (character)** as `Current physical condition: …`, so it is deterministic and the SPG cannot rephrase it away. Rendering it in layer 4 rather than a separate layer keeps character facts together and costs no extra prompt block.
 - **`environment_condition` on the panel**: broken window, overturned table, scattered papers. Per-panel rather than scene-level because damage appears mid-scene. Expected to be imperfect at first; it is being tried deliberately.
+
+  **Implemented.** Optional string on `panelContent`; producer stage-2 rule 12 instructs the model to record a persistent change to the place itself (not weather or time of day, which belong to `environment_state`) and to repeat it while it still applies. Null means "as the story found it" and is dropped post-call by `_normalize_panel_characters`. Rendered as **layer [3c]**, immediately after layer [3b] and deliberately separate from it: [3b] is ambient and constant for the whole scene, [3c] is what the story has physically done to the place. Keeping them distinct stops a prompt from implying the wreckage is also constant, and stops the SPG quietly tidying the room between panels.
 
 ### Categories that live elsewhere
 

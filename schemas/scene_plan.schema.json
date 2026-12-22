@@ -136,6 +136,10 @@
           "type": "string",
           "description": "Environment ID resolved against the project roster at parse time."
         },
+        "environment_condition": {
+          "type": "string",
+          "description": "Optional persistent change to the ENVIRONMENT in this panel: damage, debris, broken glass, overturned furniture, scorch marks, blood, scattered papers. Distinct from the scene-level environment_state (time of day, sky, weather, lighting), which is constant. Omit when the environment is as normal. Persists until the story changes it."
+        },
         "characters": {
           "type": "array",
           "items": {
@@ -151,6 +155,10 @@
               "costume": {
                 "type": "string",
                 "description": "Optional costume variant. Defaults to the character's default costume."
+              },
+              "condition": {
+                "type": "string",
+                "description": "Optional physical state for this panel when it differs from the character's normal appearance: injuries, bandages, blood, bruises, dirt, wet clothing, exhaustion, torn garments. Short concrete phrase. Omit when normal. State carries forward until the story changes it."
               }
             }
           }

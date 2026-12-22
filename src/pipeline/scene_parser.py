@@ -523,9 +523,13 @@ class ScenePlanParser:
             char_id = char_entry["id"]
             costume = char_entry.get("costume")
             try:
-                resolved_chars.append(
-                    self._wardrobe.resolve_character(char_id, costume)
-                )
+                resolved = self._wardrobe.resolve_character(char_id, costume)
+                # Per-panel physical state (DESIGN.md §20). Free text, carried
+                # verbatim so the compiler can render it deterministically.
+                condition = (char_entry.get("condition") or "").strip()
+                if condition:
+                    resolved["condition"] = condition
+                resolved_chars.append(resolved)
             except FileNotFoundError:
                 raise SceneReferenceError(
                     f"{filename} / {panel_id}: character '{char_id}' not "
@@ -564,6 +568,10 @@ class ScenePlanParser:
             # verbatim so the compiler can render it as a deterministic layer
             # (DESIGN.md §20). Empty dict when the scene has none.
             "environment_state": scene.get("environment_state") or {},
+            # Per-panel environment damage/debris (DESIGN.md §20) — distinct from
+            # the scene-constant environment_state above.
+            **({"environment_condition": content["environment_condition"].strip()}
+               if (content.get("environment_condition") or "").strip() else {}),
             "style": style_embedded,
             "panel_seed": self._generate_panel_seed(panel_id),
             "compiler_version": self.config.compiler_version,

@@ -104,18 +104,24 @@ _PANEL_CONTENT_SCHEMA = {
             "items": {
                 "type": "object",
                 "additionalProperties": False,
-                "required": ["description", "characters", "environment", "shot_type", "mood"],
+                "required": ["description", "characters", "environment", "shot_type", "mood", "environment_condition"],
                 "properties": {
                     "description": {"type": "string"},
+                    # Strict mode requires every key; null means "unchanged" and is
+                    # dropped post-call, same pattern as costume and condition.
+                    "environment_condition": {"type": ["string", "null"]},
                     "characters": {
                         "type": "array",
                         "items": {
                             "type": "object",
                             "additionalProperties": False,
-                            "required": ["id", "costume"],
+                            "required": ["id", "costume", "condition"],
                             "properties": {
                                 "id": {"type": "string"},
                                 "costume": {"type": ["string", "null"]},
+                                # Strict mode requires every key; null means "looks
+                                # normal" and is dropped post-call like costume.
+                                "condition": {"type": ["string", "null"]},
                             },
                         },
                     },
@@ -470,6 +476,8 @@ CRITICAL RULES:
 9. shot_type must be one of: wide, medium, close_up, extreme_close_up, overhead, low_angle, dutch_angle.
 10. mood is a short phrase (e.g. "tense", "contemplative").
 11. Maintain continuity with the WHERE WE LEFT OFF handoff where given — same characters keep their costumes and carried props unless the story changes them.
+12. `environment_condition` records a PERSISTENT CHANGE TO THE ENVIRONMENT itself — damage, debris, broken glass, overturned furniture, scorch marks, blood, scattered papers. It is NOT the weather or time of day (that is the scene's environment_state, which is fixed). Use null when the environment is as the story found it. It PERSISTS: once a fight wrecks a room, every later panel in that room shows the wreckage until something changes it.
+13. `condition` records a character's PHYSICAL STATE in this panel when it differs from their normal appearance — injuries, bandages, blood, bruises, dirt, mud, rain-soaked clothing, exhaustion, torn garments. Write a short concrete phrase ("bruised left cheek, split lip", "soaked through, hair plastered to forehead"). Use null when the character looks normal. A condition PERSISTS: once established it applies in every later panel and scene until the story changes it, so repeat it wherever it still applies and never let an injury silently heal.
 
 Your output shape and roster IDs are validated. Character-to-description agreement and exclusions are creative requirements: check them yourself before returning."""
 
@@ -527,6 +535,24 @@ Visual Style:
 {chr(10).join(style_lines)}
 
 Write the content for EXACTLY {panel_count} panels — your "panels" array MUST have EXACTLY {panel_count} entries. Count them before finalising."""
+
+    @staticmethod
+    def _normalize_panel_characters(panels: list[dict[str, Any]]) -> None:
+        """
+        Drop null-valued optional character keys.
+
+        OpenAI strict mode requires every key to be present, so the model emits
+        `costume: null` / `condition: null` for "default costume" and "looks
+        normal". Both are removed here before validation against the project
+        schema, where the keys are optional.
+        """
+        for panel in panels:
+            for char_entry in panel.get("characters", []):
+                for key in ("costume", "condition"):
+                    if char_entry.get(key) is None:
+                        char_entry.pop(key, None)
+            if panel.get("environment_condition") is None:
+                panel.pop("environment_condition", None)
 
     def _validate_element_content(
         self,
@@ -632,10 +658,7 @@ Write the content for EXACTLY {panel_count} panels — your "panels" array MUST 
             # Normalize: OpenAI strict mode emits "costume": null for the
             # default costume; the scene schema's field is an optional string.
             # null == default == omit the field.
-            for panel in panels:
-                for char_entry in panel.get("characters", []):
-                    if char_entry.get("costume") is None:
-                        char_entry.pop("costume", None)
+            self._normalize_panel_characters(panels)
 
             try:
                 self._validate_element_content(panels, panel_count, element_index)
