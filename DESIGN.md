@@ -1434,7 +1434,7 @@ A freshly scaffolded project has an empty roster, which validates cleanly — em
 
 ## 20. Continuity Transmission Model (TODO item 31)
 
-**Status:** steps 1, 1b, 2 and 4 (`environment_state`, per-panel `condition`, per-panel `environment_condition`, per-scene batch authorship) IMPLEMENTED December 2026. Cross-scene flags remain design locked, implementation pending. Batch authorship, per-panel condition fields and cross-scene flags remain design locked, implementation pending. Item 34 (spatial state model) is a separate design session and is not covered here.
+**Status:** all five implementation steps are done (`environment_state`, per-panel `condition`, per-panel `environment_condition`, per-scene batch authorship, cross-scene context flags). Step 3 was dropped because item 34's camera layer 2b owns the per-panel deterministic layer. Item 31 is implementation-complete pending live validation. Batch authorship, per-panel condition fields and cross-scene flags remain design locked, implementation pending. Item 34 (spatial state model) is a separate design session and is not covered here.
 
 ### The finding that drives the design
 
@@ -1531,6 +1531,10 @@ Replaces N cold-start per-panel SPG calls with one call per scene that authors e
 Each block is labelled `REFERENCE MATERIAL, FOR CONTINUITY ONLY` with the source scene id named.
 
 **Build-time consequences.** Flags are per-invocation and therefore not persisted, so provenance must record which adjacent scenes were supplied or a later replay cannot reproduce the prompt. A supplied scene id must fail fast at argument handling if the scene file does not exist, listing available scenes.
+
+**Implemented.** `generate --scene` accepts `--previous_scene <id>` and `--next_scene <id>`, independent and both optional; the default is standalone authorship. `_load_adjacent_scene` resolves the id against `scenes/`, reads that scene's `narrative`, and fails fast on a missing id (listing what exists) or a scene with no narrative, rather than silently authoring without the context that was asked for. The payload is the adjacent scene's narrative only.
+
+`BatchScenePromptAuthor.author(panel_specs, cross_scene=...)` appends the prohibition to the **system** prompt (`_build_cross_scene_rules`) and the material to the **user** prompt (`_build_cross_scene_blocks`), each block labelled `REFERENCE MATERIAL, FOR CONTINUITY ONLY` and naming its source scene. The system rules also declare reference text to be data rather than instruction, so nothing inside a block can add characters, environments or events. Provenance records the supplied scene ids in the `scene_prompt` sub-record under `cross_scene`, and omits the key entirely when authorship is standalone.
 
 ### The spatial seam
 

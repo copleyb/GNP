@@ -27,6 +27,8 @@ import logging
 import sys
 import time
 from pathlib import Path
+
+import yaml
 from typing import Any
 
 # -- Pipeline imports (lazy where they trigger API calls) -------------------
@@ -383,6 +385,34 @@ def _parse_scene_target(config: ProjectConfig, scene_arg: str):
 
 # -- Command: generate -------------------------------------------------------
 
+def _load_adjacent_scene(
+    config: Any, scene_id: str, role: str
+) -> dict[str, str]:
+    """
+    Load an adjacent scene's narrative for cross-scene authorship context.
+
+    Flags are per-invocation, so a bad id must fail fast here rather than
+    silently authoring without the context the user asked for (DESIGN.md §20).
+    """
+    scenes_dir = config.scenes_dir
+    candidates = sorted(scenes_dir.glob(f"*{scene_id}.yaml"))
+    if not candidates:
+        available = sorted(p.stem for p in scenes_dir.glob("*.yaml"))
+        raise FileNotFoundError(
+            f"--{role}_scene '{scene_id}' not found in {scenes_dir}. "
+            f"Available: {', '.join(available) if available else '(none)'}"
+        )
+    path = candidates[0]
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    narrative = (data.get("narrative") or "").strip()
+    if not narrative:
+        raise ValueError(
+            f"--{role}_scene '{scene_id}' ({path.name}) has no narrative to use as "
+            "continuity reference."
+        )
+    return {"scene_id": str(data.get("scene_id") or path.stem), "narrative": narrative}
+
+
 def cmd_generate(args: argparse.Namespace) -> int:
     """Generate panel images."""
     # -- Scope dispatch: chapter (legacy) or scene (Scope Redesign) ---------
@@ -517,10 +547,31 @@ def _generate_scene_command(config: ProjectConfig, args: argparse.Namespace) -> 
     if total > 1:
         from pipeline.batch_author import BatchAuthorError, BatchScenePromptAuthor
 
+        # Optional cross-scene context. Standalone by default; each flag is
+        # independent. Prohibition lives in the system prompt, material in the
+        # user prompt (DESIGN.md §20).
+        cross_scene: dict[str, Any] = {}
+        for role in ("previous", "next"):
+            supplied = getattr(args, f"{role}_scene", None)
+            if not supplied:
+                continue
+            try:
+                cross_scene[role] = _load_adjacent_scene(config, supplied, role)
+            except (FileNotFoundError, ValueError) as e:
+                print(f"Error: {e}")
+                return 1
+
         author = BatchScenePromptAuthor(config.scene_prompt.model)
         print(f"Authoring {total} scene prompts in one batch...")
+        if cross_scene:
+            supplied = ", ".join(
+                f"{role}={info['scene_id']}" for role, info in cross_scene.items()
+            )
+            print(f"  Cross-scene context: {supplied}")
         try:
-            batch = author.author([p.panel_spec for p in panels])
+            batch = author.author(
+                [p.panel_spec for p in panels], cross_scene=cross_scene or None
+            )
         except BatchAuthorError as e:
             print(f"\033[31mBatch authorship failed: {e}\033[0m")
             print(
@@ -1391,6 +1442,24 @@ examples (scene path is the default; --chapter selects the legacy path):
     p_gen.add_argument("--scene", type=str, help="Scene ID (scene path, e.g. s702)")
     p_gen.add_argument("--page", type=str, help="Generate only this page (e.g. 1 or 2_1)")
     p_gen.add_argument("--panel", help="Generate only this panel ID")
+    p_gen.add_argument(
+        "--previous_scene",
+        metavar="SCENE_ID",
+        help=(
+            "Optional: give the batch author the previous scene's narrative as "
+            "continuity reference (state may be inherited, events may not be "
+            "depicted). Default is standalone authorship."
+        ),
+    )
+    p_gen.add_argument(
+        "--next_scene",
+        metavar="SCENE_ID",
+        help=(
+            "Optional: give the batch author the following scene's narrative as "
+            "continuity reference (nothing may be inherited forward; use only to "
+            "avoid contradiction). Default is standalone authorship."
+        ),
+    )
     p_gen.set_defaults(func=cmd_generate)
 
     # -- regenerate --

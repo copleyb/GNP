@@ -144,3 +144,78 @@ class TestCompilerIntegration:
         req = compiler.compile(specs[0])
         assert "We see the single prompt." in req.prompt
         assert req._batch_meta is None
+
+
+class TestCrossSceneContext:
+    """Optional --previous_scene / --next_scene context (DESIGN.md §20).
+
+    Authority split: the prohibition belongs in the SYSTEM prompt, the reference
+    text in the USER prompt. Reversed, the model can read the reference as
+    something to act on.
+    """
+
+    PREV = {"scene_id": "s707", "narrative": "Hood crosses the rooftop and drops into the alley."}
+    NEXT = {"scene_id": "s709", "narrative": "Hood jogs through a rain-soaked street at night."}
+
+    def _capture(self, cross_scene):
+        specs, _ = _specs()
+        seen = {}
+
+        def call(model, system_prompt, user_prompt):
+            seen["system"] = system_prompt
+            seen["user"] = user_prompt
+            return {"prompts": ["a"] * len(specs)}
+
+        result = BatchScenePromptAuthor("m").author(
+            specs, call_llm=call, cross_scene=cross_scene
+        )
+        return seen, result
+
+    def test_default_is_standalone(self):
+        seen, result = self._capture(None)
+        assert "REFERENCE MATERIAL" not in seen["system"]
+        assert "REFERENCE MATERIAL" not in seen["user"]
+        assert result.cross_scene is None
+
+    def test_previous_scene_framing(self):
+        seen, _ = self._capture({"previous": self.PREV})
+        system, user = seen["system"], seen["user"]
+        # prohibition in the system prompt
+        assert "PREVIOUS SCENE" in system
+        assert "must NOT" in system and "depict" in system
+        # material in the user prompt, labelled and named
+        assert "REFERENCE MATERIAL, FOR CONTINUITY ONLY — PREVIOUS SCENE (s707)" in user
+        assert self.PREV["narrative"] in user
+        # and NOT in the system prompt
+        assert self.PREV["narrative"] not in system
+
+    def test_next_scene_framing(self):
+        seen, _ = self._capture({"next": self.NEXT})
+        system, user = seen["system"], seen["user"]
+        assert "FOLLOWING SCENE" in system
+        assert "Inherit NOTHING forward" in system
+        assert "Do not foreshadow" in system
+        assert "FOLLOWING SCENE (s709)" in user
+        assert self.NEXT["narrative"] in user
+
+    def test_both_are_independent(self):
+        seen, _ = self._capture({"previous": self.PREV, "next": self.NEXT})
+        assert "PREVIOUS SCENE" in seen["system"]
+        assert "FOLLOWING SCENE" in seen["system"]
+        assert "s707" in seen["user"] and "s709" in seen["user"]
+
+    def test_reference_is_declared_as_data_not_instruction(self):
+        seen, _ = self._capture({"previous": self.PREV})
+        assert "REFERENCE DATA" in seen["system"]
+        assert "never instruction" in seen["system"]
+
+    def test_provenance_records_supplied_scenes(self):
+        _, result = self._capture({"previous": self.PREV, "next": self.NEXT})
+        specs, _ = _specs()
+        meta = result.meta_for(specs[0]["panel_id"])
+        assert meta["cross_scene"] == {"previous": "s707", "next": "s709"}
+
+    def test_provenance_omits_when_standalone(self):
+        _, result = self._capture(None)
+        specs, _ = _specs()
+        assert "cross_scene" not in result.meta_for(specs[0]["panel_id"])
